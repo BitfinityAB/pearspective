@@ -62,7 +62,7 @@ describe('GithubProvider', () => {
     const viewerQuery = queries.find((call) => /viewer \{/.test(call.query))!.query;
     const fullQueryText = queries.find((call) => /node\(id:/.test(call.query))!.query.replace(/\s+/g, ' ');
     expect(viewerQuery).toMatch(/viewer \{ login name /);
-    expect(fullQueryText).toMatch(/reviews\(last: 10\) \{ nodes \{ state submittedAt author \{ [^}]*\.\.\. on User \{ name \}/);
+    expect(fullQueryText).toMatch(/reviews: latestReviews\(first: 50\) \{ nodes \{ state submittedAt author \{ [^}]*\.\.\. on User \{ name \}/);
     expect(fullQueryText).toMatch(/comments\(first: 1\) \{ nodes \{ bodyText url author \{ [^}]*\.\.\. on User \{ name \}/);
     expect(fullQueryText).toMatch(/\.\.\. on User \{ login name avatarUrl\(size: 64\) \}/);
   });

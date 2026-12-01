@@ -109,6 +109,11 @@ describe('toChangeRequest', () => {
     expect(fullQuery([{ id: 'PR_1', number: 1 }])).toMatch(/lastComment: comments\(last: 1\) \{ nodes \{ bodyText url author \{/);
   });
 
+  it('asks for each reviewer\'s latest review, so frequent bot reviews cannot push older reviewers out', () => {
+    expect(fullQuery([{ id: 'PR_1', number: 1 }])).toMatch(/reviews: latestReviews\(first: \d+\) \{ nodes \{ state submittedAt author \{/);
+    expect(fullQuery([{ id: 'PR_1', number: 1 }])).not.toMatch(/reviews\(last:/);
+  });
+
   it('maps the newest conversation comment with its author', () => {
     expect(pr.lastComment).toEqual({
       author: { login: 'dev-two_acme', name: 'Dev Two', kind: 'human', avatarUrl: 'https://avatars.example.test/u/2?v=4' },

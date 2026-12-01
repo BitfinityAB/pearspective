@@ -28,6 +28,7 @@ export function closedReposQuery(org: string, repos: string[]): string {
 }
 
 // isRequired needs the PR it is evaluated against, so each PR gets its own alias.
+// Latest review per reviewer: a bot that reviews every push would otherwise push older reviewers out of a last-N window.
 function fullFields(number: number): string {
   return `
     id number title url createdAt updatedAt isDraft headRefOid headRefName baseRefName
@@ -38,7 +39,7 @@ function fullFields(number: number): string {
     commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 50) { pageInfo { hasNextPage } nodes { __typename
       ... on CheckRun { name status conclusion startedAt detailsUrl isRequired(pullRequestNumber: ${number}) }
       ... on StatusContext { context state targetUrl isRequired(pullRequestNumber: ${number}) } } } } } } }
-    reviews(last: 10) { nodes { state submittedAt author { ${PERSON} } } }
+    reviews: latestReviews(first: 50) { nodes { state submittedAt author { ${PERSON} } } }
     reviewThreads(last: 20) { pageInfo { hasPreviousPage } nodes { isResolved comments(first: 1) { nodes { bodyText url author { ${PERSON} } } } } }
     reviewRequests(first: 5) { nodes { requestedReviewer { __typename
       ... on User { login name avatarUrl(size: 64) } ... on Bot { login avatarUrl(size: 64) } ... on Team { slug avatarUrl(size: 64) } } } }`;
