@@ -27,8 +27,9 @@ export function ticketBrief(key: string, snapshot: Snapshot): TicketBrief {
 }
 
 export type GroupBy = 'author' | 'repo' | 'ticket' | 'team';
-export interface ViewFilters { show: Record<Bucket, boolean>; q: string; newestFirst: boolean }
-export const DEFAULT_FILTERS: ViewFilters = { show: { blocked: true, waiting: true, ready: true, draft: false }, q: '', newestFirst: false };
+/** statusFirst sorts blocked, waiting, ready before age; off, rows sort by age alone. */
+export interface ViewFilters { show: Record<Bucket, boolean>; q: string; newestFirst: boolean; statusFirst: boolean }
+export const DEFAULT_FILTERS: ViewFilters = { show: { blocked: true, waiting: true, ready: true, draft: false }, q: '', newestFirst: false, statusFirst: false };
 
 export interface PrView {
   pr: ChangeRequest;
@@ -105,9 +106,10 @@ function buildUnits(views: PrView[], filters: ViewFilters, stacks: Stack[], pinn
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
     const leadA = leadOf(a);
     const leadB = leadOf(b);
-    const byBucket = BUCKET_ORDER[leadA.bucket] - BUCKET_ORDER[leadB.bucket];
+    const byBucket = filters.statusFirst ? BUCKET_ORDER[leadA.bucket] - BUCKET_ORDER[leadB.bucket] : 0;
     if (byBucket) return byBucket;
-    return filters.newestFirst ? leadA.ageHours - leadB.ageHours : leadB.ageHours - leadA.ageHours;
+    const age = leadB.ageHours - leadA.ageHours;
+    return filters.newestFirst ? -age : age;
   });
 }
 

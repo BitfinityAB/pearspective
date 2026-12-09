@@ -19,7 +19,7 @@ export function parseUrlState(search: string): UrlState {
   return {
     tab: TABS.find((tab) => tab === params.get('tab')) ?? 'overview',
     groupBy: GROUPS.find((group) => group === params.get('group')) ?? 'author',
-    filters: { show, q: params.get('q') ?? '', newestFirst: params.get('sort') === 'newest' },
+    filters: { show, q: params.get('q') ?? '', newestFirst: params.get('sort') === 'newest', statusFirst: params.get('status') === '1' },
     selected: params.get('pr'),
     ticketsMine: params.get('mine') === '1',
     ticket: params.get('ticket'),
@@ -34,6 +34,7 @@ export function serializeUrlState(state: UrlState): string {
   if (shown !== BUCKETS.filter((bucket) => DEFAULT_FILTERS.show[bucket]).join(',')) params.set('show', shown);
   if (state.filters.q) params.set('q', state.filters.q);
   if (state.filters.newestFirst) params.set('sort', 'newest');
+  if (state.filters.statusFirst) params.set('status', '1');
   if (state.selected) params.set('pr', state.selected);
   if (state.ticketsMine) params.set('mine', '1');
   if (state.ticket) params.set('ticket', state.ticket);

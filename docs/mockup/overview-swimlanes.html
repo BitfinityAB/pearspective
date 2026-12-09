@@ -148,6 +148,7 @@ dialog::backdrop{background:var(--backdrop)}
 .toast { display: flex; align-items: flex-start; gap: 4px; width: 100%; padding: 10px 8px 10px 12px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; box-shadow: 0 8px 24px var(--shadow) }
 .toast-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; border: 0; background: transparent; cursor: pointer; text-align: left; padding: 0; font-size: 13px }
 .toast-body span { color: var(--text2) }
+.status-first{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;white-space:nowrap}
 </style>
 <script>
 // ?theme=terminal previews the built-in Terminal theme (values mirror themes/terminal/theme.json).
@@ -300,7 +301,7 @@ const ageHtml = (h, cat) => `<span class="age"><span class="track"><i style="wid
 
 // ---------- State ----------
 const TEAMS = { 'Alex Rivera': ['Orders'], 'Sam Chen': ['Field app', 'Orders'], 'Robin Park': ['Integrations'], 'Kim Lee': ['Field app'] };
-const state = { tab:'overview', groupBy:'author', newestFirst:false, show:{blocked:true, waiting:true, ready:true, draft:false}, q:'', selected:'e1', pinned:{m2:true}, collapsed:{}, openStacks:{s1:true, s2:true}, interval:'3m', theme: document.documentElement.dataset.theme || 'system' };
+const state = { tab:'overview', groupBy:'author', newestFirst:false, statusFirst:false, show:{blocked:true, waiting:true, ready:true, draft:false}, q:'', selected:'e1', pinned:{m2:true}, collapsed:{}, openStacks:{s1:true, s2:true}, interval:'3m', theme: document.documentElement.dataset.theme || 'system' };
 function setTheme(t){
   state.theme = t;
   if (t === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
@@ -417,7 +418,7 @@ function lane(name, prs, avatarName){
   // Pinned units go first regardless of the sort order; a stack is pinned when any member is.
   const isPinned = u => Number(u.kind === 'pr' ? !!state.pinned[u.lead.id] : u.members.some(m => state.pinned[m.id]));
   const visible = units.filter(u => state.show[u.lead.cat] && (u.kind === 'pr' ? match(u.lead) : u.members.some(match)))
-    .sort((a,b) => isPinned(b) - isPinned(a) || ORDER[a.lead.cat] - ORDER[b.lead.cat] || (state.newestFirst ? a.lead.h - b.lead.h : b.lead.h - a.lead.h));
+    .sort((a,b) => isPinned(b) - isPinned(a) || (state.statusFirst ? ORDER[a.lead.cat] - ORDER[b.lead.cat] : 0) || (state.newestFirst ? a.lead.h - b.lead.h : b.lead.h - a.lead.h));
   let rows = '';
   visible.forEach(u => {
     if (u.kind === 'pr') rows += prRow(u.lead, false);
@@ -561,6 +562,7 @@ function render(){
     <div style="display:flex;flex-wrap:wrap;gap:8px" role="group" aria-label="Status filter">${['blocked','waiting','ready','draft'].map(k => `<button class="chip${state.show[k] ? '' : ' off'}" aria-pressed="${state.show[k]}" data-act="chip" data-val="${k}"><span class="d${k === 'draft' ? ' hatch' : ''}" style="${k === 'draft' ? '' : 'background:' + CAT[k].c}"></span>${{blocked:'Blocked', waiting:'Waiting', ready:'Ready', draft:'Drafts'}[k]}<span class="n">${gCounts[k]}</span></button>`).join('')}</div>
     <label class="search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="sr">Search pull requests</span><input id="q" value="${esc(state.q)}" placeholder="Search title, branch, repo"></label>
     <button class="chip" data-act="sort"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16"/><path d="M3 16l4 4 4-4"/><path d="M17 20V4"/><path d="M13 8l4-4 4 4"/></svg>${state.newestFirst ? 'Newest first' : 'Oldest first'}</button>
+    <label class="status-first"><input type="checkbox" id="statusFirst"${state.statusFirst ? ' checked' : ''}> Status first</label>
   </section>
   <div class="layout"><main>${lanesHtml()}</main>${drawerHtml()}</div>`}<div class="toasts"><div class="toast"><button class="toast-body"><b>orders-api #3420</b><span>CI passed · approved · new comment by Robin Park: 'Looks good now'</span></button><button class="icon" aria-label="Dismiss">×</button></div></div>`;
   if (state.tab === 'stacks') document.querySelectorAll('svg[data-stack]').forEach(svg => drawStack(svg, svg.dataset.stack, false));
@@ -692,7 +694,10 @@ app.addEventListener('click', e => {
 });
 app.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button][data-act]')) { e.preventDefault(); e.target.click(); } });
 app.addEventListener('input', e => { if (e.target.id === 'q') { state.q = e.target.value; render(); } });
-app.addEventListener('change', e => { if (e.target.id === 'interval') { state.interval = e.target.value; render(); } });
+app.addEventListener('change', e => {
+  if (e.target.id === 'interval') { state.interval = e.target.value; render(); }
+  else if (e.target.id === 'statusFirst') { state.statusFirst = e.target.checked; render(); }
+});
 document.getElementById('dlgClose').addEventListener('click', () => document.getElementById('dlg').close());
 // Connector anchors depend on layout, so redraw when it shifts.
 window.addEventListener('resize', drawConnectors);

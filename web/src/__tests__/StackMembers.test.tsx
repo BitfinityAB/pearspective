@@ -10,7 +10,7 @@ describe('StackMembers', () => {
     const bottom = makePr({ number: 3420, headRefName: 'lock' });
     const top = makePr({ number: 3421, baseRefName: 'lock' });
     const snapshot = { ...emptySnapshot('acme'), prs: [bottom, top], overviewIds: [bottom.id, top.id] };
-    const unit = buildOverviewLanes(snapshot, { groupBy: 'author', filters: { show: { blocked: true, waiting: true, ready: true, draft: true }, q: '', newestFirst: false }, now: Date.now() })[0]!.units[0]!;
+    const unit = buildOverviewLanes(snapshot, { groupBy: 'author', filters: { show: { blocked: true, waiting: true, ready: true, draft: true }, q: '', newestFirst: false, statusFirst: false }, now: Date.now() })[0]!.units[0]!;
     if (unit.kind !== 'stack') throw new Error('expected a stack');
 
     const { container } = render(<StackMembers stack={unit.stack} membersTopDown={unit.membersTopDown} selectedId={top.id} onSelect={() => undefined} />);

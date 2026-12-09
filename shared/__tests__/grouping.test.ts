@@ -96,7 +96,7 @@ describe('buildOverviewLanes', () => {
     expect(byTicket.map((lane) => [lane.title, lane.units.length])).toEqual([['XX-1', 2], ['No ticket', 1]]);
   });
 
-  it('sorts rows blocked, waiting, ready, then oldest first, and flips age order on request', () => {
+  it('sorts rows by age alone, oldest first, whatever their status, and flips on request', () => {
     const ready = makePr({ createdAt: '2026-11-01T00:00:00Z' });
     const waitingOld = makePr({ reviewDecision: 'review_required', createdAt: '2026-10-01T00:00:00Z' });
     const waitingNew = makePr({ reviewDecision: 'review_required', createdAt: '2026-11-10T00:00:00Z' });
@@ -106,12 +106,26 @@ describe('buildOverviewLanes', () => {
     const ids = (newestFirst: boolean) => buildOverviewLanes(snapshot, { groupBy: 'author', filters: { ...allBuckets, newestFirst }, now })[0]!
       .units.map((unit) => (unit.kind === 'pr' ? unit.view.pr.id : unit.stack.id));
 
+    expect(ids(false)).toEqual([waitingOld.id, ready.id, waitingNew.id, blocked.id]);
+    expect(ids(true)).toEqual([blocked.id, waitingNew.id, ready.id, waitingOld.id]);
+  });
+
+  it('sorts by status first, then age, when asked to', () => {
+    const ready = makePr({ createdAt: '2026-11-01T00:00:00Z' });
+    const waitingOld = makePr({ reviewDecision: 'review_required', createdAt: '2026-10-01T00:00:00Z' });
+    const waitingNew = makePr({ reviewDecision: 'review_required', createdAt: '2026-11-10T00:00:00Z' });
+    const blocked = makePr({ mergeState: 'conflicts', createdAt: '2026-11-17T00:00:00Z' });
+    const snapshot = snapshotOf([ready, waitingNew, blocked, waitingOld]);
+
+    const ids = (newestFirst: boolean) => buildOverviewLanes(snapshot, { groupBy: 'author', filters: { ...allBuckets, newestFirst, statusFirst: true }, now })[0]!
+      .units.map((unit) => (unit.kind === 'pr' ? unit.view.pr.id : unit.stack.id));
+
     expect(ids(false)).toEqual([blocked.id, waitingOld.id, waitingNew.id, ready.id]);
     expect(ids(true)).toEqual([blocked.id, waitingNew.id, waitingOld.id, ready.id]);
   });
 
-  it('puts pinned rows and stacks first regardless of bucket and age order', () => {
-    const blocked = makePr({ mergeState: 'conflicts' });
+  it('puts pinned rows and stacks first regardless of age order', () => {
+    const blocked = makePr({ mergeState: 'conflicts', createdAt: '2026-11-10T00:00:00Z' });
     const readyOld = makePr({ createdAt: '2026-10-01T00:00:00Z' });
     const readyNew = makePr({ createdAt: '2026-11-15T00:00:00Z' });
     const base = makePr({ headRefName: 'feature-base', createdAt: '2026-11-16T00:00:00Z' });
@@ -124,7 +138,7 @@ describe('buildOverviewLanes', () => {
       .units.map((unit) => (unit.kind === 'pr' ? unit.view.pr.id : unit.lead.pr.id));
 
     expect(ids(false).slice(0, 2).sort()).toEqual([readyNew.id, base.id].sort());
-    expect(ids(false).slice(2)).toEqual([blocked.id, readyOld.id]);
+    expect(ids(false).slice(2)).toEqual([readyOld.id, blocked.id]);
     expect(ids(true).slice(2)).toEqual([blocked.id, readyOld.id]);
   });
 

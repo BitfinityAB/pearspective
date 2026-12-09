@@ -10,7 +10,7 @@ function stackUnit() {
   const bottom = makePr({ number: 4988, headRefName: 'a', mergeState: 'conflicts', nativeStack: { number: 4964, size: 4, position: 3, baseRefName: 'main' } });
   const top = makePr({ number: 4989, headRefName: 'b', nativeStack: { number: 4964, size: 4, position: 4, baseRefName: 'main' } });
   const snapshot = { ...emptySnapshot('acme'), prs: [bottom, top], overviewIds: [bottom.id, top.id] };
-  const unit = buildOverviewLanes(snapshot, { groupBy: 'author', filters: { show: { blocked: true, waiting: true, ready: true, draft: true }, q: '', newestFirst: false }, now: Date.now() })[0]!.units[0]!;
+  const unit = buildOverviewLanes(snapshot, { groupBy: 'author', filters: { show: { blocked: true, waiting: true, ready: true, draft: true }, q: '', newestFirst: false, statusFirst: false }, now: Date.now() })[0]!.units[0]!;
   if (unit.kind !== 'stack') throw new Error('expected a stack');
   return unit;
 }

@@ -51,6 +51,10 @@ export function Toolbar({ url, counts, onChange, teamsKnown = false }: ToolbarPr
       <button type="button" className="chip sort-chip" onClick={() => onChange({ filters: { ...filters, newestFirst: !filters.newestFirst } })}>
         ⇅ {filters.newestFirst ? 'Newest first' : 'Oldest first'}
       </button>
+      <label className="status-first">
+        <input type="checkbox" checked={filters.statusFirst} onChange={(event) => onChange({ filters: { ...filters, statusFirst: event.target.checked } })} />
+        Status first
+      </label>
     </section>
   );
 }

@@ -39,6 +39,15 @@ describe('Toolbar', () => {
     expect(screen.getByRole('button', { name: 'Author' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('toggles sorting by status first', async () => {
+    const onChange = vi.fn();
+    render(<Toolbar url={parseUrlState('')} counts={counts} onChange={onChange} />);
+    const statusFirst = screen.getByRole('checkbox', { name: 'Status first' });
+    expect(statusFirst).not.toBeChecked();
+    await userEvent.click(statusFirst);
+    expect(onChange).toHaveBeenCalledWith({ filters: expect.objectContaining({ statusFirst: true }) });
+  });
+
   it('hides Group by on the Mine tab', () => {
     render(<Toolbar url={parseUrlState('?tab=mine')} counts={counts} onChange={() => undefined} />);
     expect(screen.queryByRole('button', { name: 'Ticket' })).toBeNull();
