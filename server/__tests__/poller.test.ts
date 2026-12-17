@@ -94,6 +94,17 @@ describe('Poller', () => {
     expect(snapshot.banners[0]!.message).toContain('boom');
   });
 
+  it('shows a short reason when a refresh fails on the network', async () => {
+    const { poller, fake } = setup();
+    await poller.tick();
+    fake.provider.pollLean = async () => { throw new ProviderError('failed', 'error connecting to api.example.test\ncheck your internet connection or https://status.example.test'); };
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await poller.tick();
+    expect(poller.snapshot().banners[0]!.message).toMatch(/^Last refresh failed: can't reach api\.example\.test\. Showing data from /);
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
   it('keeps the PRs fetched before a partial failure and retries the rest on the next tick', async () => {
     const fetched = makePr();
     const missing = makePr();
@@ -229,6 +240,12 @@ describe('Poller org teams', () => {
     await poller.tick();
     expect(teamMembers).toHaveBeenCalledTimes(3);
     expect(poller.snapshot().banners.some((banner) => banner.kind === 'teams')).toBe(false);
+  });
+
+  it('shows a short reason when the teams fetch fails on the network', async () => {
+    const { poller } = teamSetup(async () => { throw new Error('error connecting to api.example.test\ncheck your internet connection or https://status.example.test'); });
+    await poller.tick();
+    expect(poller.snapshot().banners).toContainEqual({ kind: 'teams', message: "Teams could not be loaded (can't reach api.example.test). Grouping by team is unavailable until they load." });
   });
 
   it('says grouping by team is unavailable when the first fetch fails', async () => {

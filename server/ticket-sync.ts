@@ -3,6 +3,7 @@ import type { BannerMsg, ChangeRequest, ClosedChangeRequest, Ticket } from '../s
 import type { IssueTrackerConfig } from './config';
 import type { SafeStore } from './storage/safe-store';
 import type { StoredState } from './storage/store';
+import { briefError } from './brief-error';
 import { ProviderError, type CodeHostProvider, type IssueTrackerProvider } from './providers/types';
 
 export interface TicketSyncDeps {
@@ -74,7 +75,7 @@ export class TicketSync {
       if (!this.authed) {
         const auth = await this.deps.tracker.checkAuth();
         if (!auth.ok) {
-          this.banner = { kind: 'tickets', message: auth.reason === 'missing-cli' ? auth.message : `Ticket status unavailable: ${auth.message}` };
+          this.banner = { kind: 'tickets', message: auth.reason === 'missing-cli' ? auth.message : `Ticket status unavailable: ${briefError(auth.message)}` };
           this.lastRefresh = now;
           return this.state();
         }
@@ -101,7 +102,7 @@ export class TicketSync {
       console.error('Ticket refresh failed:', error);
       const message = error instanceof Error ? error.message : String(error);
       const age = this.lastFullSuccess === null ? '' : ` Showing ticket status from ${Math.round((now - this.lastFullSuccess) / 60_000)} min ago.`;
-      this.banner = { kind: 'tickets', message: `Ticket refresh failed: ${message}.${age}` };
+      this.banner = { kind: 'tickets', message: `Ticket refresh failed: ${briefError(message)}.${age}` };
       this.lastRefresh = now;
     }
     return this.state();

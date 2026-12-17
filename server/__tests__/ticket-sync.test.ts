@@ -54,6 +54,19 @@ describe('TicketSync', () => {
     expect(fake.state.requested).toEqual([]);
   });
 
+  it('shows a short reason instead of the full tracker request URL', async () => {
+    const { clock, fake, sync } = setup();
+    await sync.sync({ org: 'acme', open: [makePr({ headRefName: 'XX-1-work' })], repos: [], config });
+    fake.tracker.getTickets = async () => {
+      throw new ProviderError('failed', 'Error: Get "https://tracker.example.test/rest/api/2/search?jql=key+in+%28XX-1%29&startAt=0": dial tcp: lookup tracker.example.test: no such host');
+    };
+    clock.now += 25 * 60_000;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const state = await sync.sync({ org: 'acme', open: [makePr({ headRefName: 'XX-1-work' })], repos: [], config });
+    vi.restoreAllMocks();
+    expect(state.banner?.message).toBe("Ticket refresh failed: can't reach tracker.example.test. Showing ticket status from 25 min ago.");
+  });
+
   it('keeps the last good tickets and says how old they are when a refresh fails', async () => {
     const { clock, fake, sync } = setup();
     await sync.sync({ org: 'acme', open: [makePr({ headRefName: 'XX-1-work' })], repos: [], config });

@@ -7,6 +7,7 @@ import { ProviderError, type CodeHostProvider } from './providers/types';
 import type { SafeStore } from './storage/safe-store';
 import type { StoredState } from './storage/store';
 import type { TicketSync } from './ticket-sync';
+import { briefError } from './brief-error';
 
 export const FULL_SWEEP_MS = 15 * 60_000;
 export const RATE_LIMIT_FLOOR = 500;
@@ -262,6 +263,8 @@ export class Poller {
         this.publish({ stale: this.cache.size > 0, banners: this.withSideBanners([{ kind: error.kind, message }]) });
         return;
       }
+      // The banner shows one short line; the full error helps diagnose network or CLI changes.
+      console.error('Refresh failed:', error);
       this.publish({ stale: true, banners: this.withSideBanners([this.failureBanner(message)]) });
     }
   }
@@ -284,7 +287,8 @@ export class Poller {
       return teams;
     } catch (error) {
       if (error instanceof ProviderError && (error.kind === 'auth' || error.kind === 'missing-cli')) throw error;
-      const reason = error instanceof Error ? error.message : String(error);
+      console.error('Loading teams failed:', error);
+      const reason = briefError(error instanceof Error ? error.message : String(error));
       const effect = this.current.orgTeams ? 'Grouping by team shows the last loaded teams.' : 'Grouping by team is unavailable until they load.';
       this.teamsBanner = { kind: 'teams', message: `Teams could not be loaded (${reason}). ${effect}` };
       return this.current.orgTeams;
@@ -330,6 +334,6 @@ export class Poller {
 
   private failureBanner(message: string): BannerMsg {
     const since = this.current.fetchedAt ? ` Showing data from ${new Date(this.current.fetchedAt).toLocaleTimeString()}.` : '';
-    return { kind: 'stale', message: `Last refresh failed: ${message}.${since}` };
+    return { kind: 'stale', message: `Last refresh failed: ${briefError(message)}.${since}` };
   }
 }
