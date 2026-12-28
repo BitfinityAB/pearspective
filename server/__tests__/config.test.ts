@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { ConfigError, ConfigSchema, ConfigStore, hiddenPollInterval, notificationSettings, refreshToSeconds, resolveDatabasePath, reviewerClassesOf, secondsToRefresh } from '../config';
 
 async function tempConfig(contents?: unknown) {
@@ -132,12 +132,12 @@ describe('databasePath', () => {
   it('defaults to pearspective.db next to config.json', () => {
     const config = ConfigSchema.parse(base);
     expect(config.databasePath).toBe('pearspective.db');
-    expect(resolveDatabasePath(config, '/home/alex/pearspective/config.json')).toBe('/home/alex/pearspective/pearspective.db');
+    expect(resolveDatabasePath(config, resolve('/home/alex/pearspective/config.json'))).toBe(resolve('/home/alex/pearspective/pearspective.db'));
   });
 
   it('resolves a relative path from the config folder and keeps an absolute one', () => {
-    expect(resolveDatabasePath(ConfigSchema.parse({ ...base, databasePath: 'data/state.db' }), '/home/alex/pearspective/config.json')).toBe('/home/alex/pearspective/data/state.db');
-    expect(resolveDatabasePath(ConfigSchema.parse({ ...base, databasePath: '/var/lib/pearspective.db' }), '/home/alex/pearspective/config.json')).toBe('/var/lib/pearspective.db');
+    expect(resolveDatabasePath(ConfigSchema.parse({ ...base, databasePath: 'data/state.db' }), resolve('/home/alex/pearspective/config.json'))).toBe(resolve('/home/alex/pearspective/data/state.db'));
+    expect(resolveDatabasePath(ConfigSchema.parse({ ...base, databasePath: '/var/lib/pearspective.db' }), resolve('/home/alex/pearspective/config.json'))).toBe(resolve('/var/lib/pearspective.db'));
   });
 });
 
