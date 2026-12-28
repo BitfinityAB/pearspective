@@ -47,7 +47,7 @@ export function localOnly(allowedHosts: string[], allowedOrigins: string[]): Req
   };
 }
 
-const jsonErrors: ErrorRequestHandler = (error, _req, res, next) => {
+export const jsonErrors: ErrorRequestHandler = (error, _req, res, next) => {
   if (res.headersSent) {
     next(error);
     return;
@@ -60,6 +60,8 @@ export function createApp({ poller, presence, loop, provider, store, hub, themes
   const app = express();
   app.use('/api', localOnly(allowedHosts, allowedOrigins));
   app.use(express.json());
+
+  app.get('/api/mode', (_req, res) => res.json({ mode: 'dashboard' }));
 
   app.get('/api/themes', (_req, res) => res.json(themes.list()));
 
