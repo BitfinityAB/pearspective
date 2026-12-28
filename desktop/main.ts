@@ -81,14 +81,20 @@ async function reportStartError(error: unknown, dataDir: string) {
   dialog.showErrorBox('Pearspective', message);
 }
 
-async function start() {
-  const dataDir = join(app.getPath('appData'), 'Pearspective');
-  const root = app.isPackaged ? process.resourcesPath : app.getAppPath();
-  Menu.setApplicationMenu(null);
+function writeStartMenuShortcut() {
   const shortcut = portableShortcut({ appData: app.getPath('appData'), exe: process.env.PORTABLE_EXECUTABLE_FILE, appId: APP_ID, clsid: app.toastActivatorCLSID });
   if (shortcut && !shell.writeShortcutLink(shortcut.path, existsSync(shortcut.path) ? 'replace' : 'create', shortcut.options)) {
     console.error('Writing the Start menu shortcut failed; notifications may not work.');
   }
+}
+
+async function start() {
+  const dataDir = join(app.getPath('appData'), 'Pearspective');
+  const root = app.isPackaged ? process.resourcesPath : app.getAppPath();
+  Menu.setApplicationMenu(null);
+  writeStartMenuShortcut();
+  // Each notification makes Electron repoint the shortcut at the temporary copy, which is gone after quitting.
+  app.on('quit', writeStartMenuShortcut);
   try {
     await mkdir(dataDir, { recursive: true });
     const server = await startServer({
