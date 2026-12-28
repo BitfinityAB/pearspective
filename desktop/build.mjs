@@ -14,3 +14,4 @@ await build({
 });
 // db.ts looks for its migrations beside the file it is bundled into.
 await cp('server/storage/migrations', `${out}/migrations`, { recursive: true });
+await cp('desktop/preload.cjs', `${out}/preload.cjs`);

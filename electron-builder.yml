@@ -11,6 +11,8 @@ extraResources:
     to: dist
   - from: themes
     to: themes
+  - from: web/public/favicon-32x32.png
+    to: tray.png
 # better-sqlite3 ships Node-API prebuilds, which load in Electron as they are.
 npmRebuild: false
 win:
