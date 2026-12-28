@@ -103,6 +103,77 @@ describe('SetupScreen', () => {
     await waitFor(() => expect(box('late')).toBeChecked());
   });
 
+  it('retries a failed save with what is on screen now', async () => {
+    const save = vi.fn<SetupApi['save']>().mockRejectedValueOnce(new Error('gh timed out')).mockResolvedValue(undefined);
+    const { user } = show(fakeApi({ save }));
+    await waitFor(() => expect(openButton()).toBeEnabled());
+    await user.click(openButton());
+    await screen.findByRole('alert');
+    await user.click(box('repo-0'));
+    await waitFor(() => expect(openButton()).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save.mock.calls[1]![0].repos).toEqual(names.slice(1, 10));
+  });
+
+  it('cannot be cancelled while saving', async () => {
+    const { user } = show(fakeApi({ save: () => new Promise<void>(() => undefined) }), true);
+    await waitFor(() => expect(openButton()).toBeEnabled());
+    await user.click(openButton());
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  });
+
+  it('shows why a search failed and searches again', async () => {
+    let fail = true;
+    const repos: SetupApi['repos'] = async (_org, q) => {
+      if (!q) return { repos: [{ name: 'first', openCount: 1 }], preselected: ['first'] };
+      if (fail) throw new Error('rate limit');
+      return { repos: [{ name: 'billing', openCount: 1 }], preselected: [] };
+    };
+    const { user } = show(fakeApi({ repos }));
+    await screen.findByRole('checkbox');
+    await user.type(screen.getByRole('searchbox'), 'bill');
+    expect(await screen.findByRole('alert')).toHaveTextContent('rate limit');
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('checkbox', { name: /^billing\b/ })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says when a search finds nothing', async () => {
+    const repos: SetupApi['repos'] = async (_org, q) => ({ repos: q ? [] : [{ name: 'first', openCount: 1 }], preselected: [] });
+    const { user } = show(fakeApi({ repos }));
+    await screen.findByRole('checkbox');
+    await user.type(screen.getByRole('searchbox'), 'zzz');
+    expect(await screen.findByText('No repositories match “zzz”.')).toBeInTheDocument();
+  });
+
+  it('keeps a box ticked while the first list was still loading', async () => {
+    let arrive!: (value: Awaited<ReturnType<SetupApi['repos']>>) => void;
+    const repos: SetupApi['repos'] = (_org, q) =>
+      q ? Promise.resolve({ repos: [{ name: 'billing', openCount: 1 }], preselected: [] }) : new Promise((done) => (arrive = done));
+    const { user } = show(fakeApi({ repos }));
+    await user.type(await screen.findByRole('searchbox'), 'bill');
+    await user.click(await screen.findByRole('checkbox', { name: /^billing\b/ }));
+    arrive({ repos: [{ name: 'first', openCount: 1 }], preselected: ['first'] });
+    await screen.findByRole('checkbox', { name: /^first\b/ });
+    expect(box('billing')).toBeChecked();
+  });
+
+  it('lets every organisation be chosen', async () => {
+    const api = fakeApi({ state: async () => ({ ...ready, orgs: ['acme', 'globex'] }) });
+    const { user } = show(api);
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Organisation' }), 'globex');
+    await waitFor(() => expect(api.repos).toHaveBeenCalledWith('globex'));
+  });
+
+  it('takes a typed organisation when gh lists none', async () => {
+    const api = fakeApi({ state: async () => ({ ...ready, orgs: [] }) });
+    const { user } = show(api);
+    await user.type(await screen.findByRole('textbox', { name: 'Organisation' }), 'acme{Enter}');
+    await waitFor(() => expect(api.repos).toHaveBeenCalledWith('acme'));
+  });
+
   it('offers Cancel only when there is something to go back to', async () => {
     show(fakeApi());
     await screen.findByText(/logged in as alex/);

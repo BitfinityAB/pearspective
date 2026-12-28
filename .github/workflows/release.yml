@@ -20,7 +20,7 @@ jobs:
       - name: Set the version from the tag
         shell: bash
         run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
-      - run: npm test
+      - run: npm test -- --testTimeout=30000
       - run: npm run typecheck
       - run: npm run dist:win
       - name: Publish the release

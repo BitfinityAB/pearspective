@@ -81,7 +81,33 @@ describe('setup API', () => {
   ])('reports %s', async (kind) => {
     const { api } = await setup({ gh: fakeGh({ restError: new ProviderError(kind, 'nope') }) });
     const { body } = await api.get('/api/setup').expect(200);
-    expect(body.auth).toEqual({ ok: false, reason: kind, message: 'nope' });
+    expect(body.auth).toMatchObject({ ok: false, reason: kind });
+    expect(body.auth.message).toContain('nope');
+  });
+
+  it('says how to install gh when it is missing', async () => {
+    const { api } = await setup({ gh: fakeGh({ restError: new ProviderError('missing-cli', 'not installed') }) });
+    const { body } = await api.get('/api/setup').expect(200);
+    expect(body.auth.message).toContain('winget install --id GitHub.cli');
+    expect(body.auth.message).toContain('quit Pearspective from the tray');
+  });
+
+  it('writes nothing when setup was cancelled while saving', async () => {
+    let release!: () => void;
+    let asked!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    const waiting = new Promise<void>((done) => (asked = done));
+    const gh = fakeGh();
+    const slow: GhClient = { rest: gh.rest, graphql: async (query, variables) => { asked(); await held; return gh.graphql(query, variables); } };
+    const { api, configPath, onDone } = await setup({ config: existing, gh: slow });
+    const before = await readFile(configPath, 'utf8');
+    const saving = api.post('/api/setup').send({ org: 'acme', repos: ['orders-api'], reviewers: {} }).then((response) => response);
+    await waiting;
+    await api.post('/api/setup/cancel').expect(204);
+    release();
+    expect((await saving).status).toBe(409);
+    expect(await readFile(configPath, 'utf8')).toBe(before);
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it('reports a missing scope with the command that adds it', async () => {

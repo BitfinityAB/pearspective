@@ -58,12 +58,8 @@ export function createSetupApp({ configPath, gh, scopes, allowedHosts, allowedOr
   app.use('/api', localOnly(allowedHosts, allowedOrigins));
   app.use(express.json());
 
+  // Claimed by whichever of save and cancel gets there first, so a slow save cannot undo a cancel.
   let done = false;
-  const finish = () => {
-    if (done) return;
-    done = true;
-    onDone();
-  };
 
   const current = async (): Promise<Config | undefined> => (existsSync(configPath) ? (await ConfigStore.open(configPath)).get() : undefined);
   const providerFor = (org: string, config?: Config) => new GithubProvider(gh, org, config ? reviewerClassesOf(config) : NO_CLASSES);
@@ -76,7 +72,9 @@ export function createSetupApp({ configPath, gh, scopes, allowedHosts, allowedOr
       return { ok: true, login };
     } catch (error) {
       if (!(error instanceof ProviderError)) throw error;
-      return { ok: false, reason: error.kind === 'missing-cli' || error.kind === 'auth' ? error.kind : 'failed', message: error.message };
+      // A running process keeps its old PATH, so a freshly installed gh needs a restart to be seen.
+      const fix = error.kind === 'missing-cli' ? ' Install it with `winget install --id GitHub.cli`, run `gh auth login`, then quit Pearspective from the tray and start it again.' : '';
+      return { ok: false, reason: error.kind === 'missing-cli' || error.kind === 'auth' ? error.kind : 'failed', message: `${error.message}${fix}` };
     }
   }
 
@@ -146,11 +144,21 @@ export function createSetupApp({ configPath, gh, scopes, allowedHosts, allowedOr
       res.status(502).json({ error: account.message });
       return;
     }
+    if (done) {
+      res.status(409).json({ error: 'Setup was already finished or cancelled.' });
+      return;
+    }
+    done = true;
     const config = buildConfig({ org, repos, reviewers, teams: account.viewer.teams.map((team) => team.slug), localRepos: existing?.codeHost.org === org ? existing.codeHost.localRepos : [] }, existing);
-    if (existing) await (await ConfigStore.open(configPath)).save(config);
-    else await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
+    try {
+      if (existing) await (await ConfigStore.open(configPath)).save(config);
+      else await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
+    } catch (error) {
+      done = false;
+      throw error;
+    }
     res.status(204).end();
-    finish();
+    onDone();
   });
 
   app.post('/api/setup/cancel', (_req, res) => {
@@ -159,7 +167,9 @@ export function createSetupApp({ configPath, gh, scopes, allowedHosts, allowedOr
       return;
     }
     res.status(204).end();
-    finish();
+    if (done) return;
+    done = true;
+    onDone();
   });
 
   app.use('/api', jsonErrors);

@@ -74,6 +74,7 @@ async function reportStartError(error: unknown, dataDir: string) {
   if (error instanceof ConfigError) {
     const { response } = await dialog.showMessageBox({ type: 'error', title: 'Pearspective', message, buttons: ['Open data folder', 'Quit'], cancelId: 1 });
     if (response === 0) await shell.openPath(dataDir);
+    else app.quit();
     return;
   }
   dialog.showErrorBox('Pearspective', message);

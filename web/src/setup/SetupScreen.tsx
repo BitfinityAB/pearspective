@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { REVIEWER_SLOTS, type ReviewerSlotKey } from '../../../shared/reviewers';
 import type { SetupReviewers, SetupSelection, SetupState } from '../../../shared/setup';
 import { MAX_REPOS, type RepoRef } from '../../../shared/types';
@@ -7,7 +7,8 @@ import type { SetupApi } from './api';
 const SLOT_LABEL: Record<ReviewerSlotKey, string> = { aiReview: 'AI reviewer', codeAnalysis: 'Code analysis' };
 const DEBOUNCE_MS = 300;
 
-interface Failure { message: string; retry: () => void }
+type Source = 'state' | 'repos' | 'search' | 'reviewers' | 'save' | 'cancel';
+interface Failure { source: Source; message: string; retry: () => void }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -19,13 +20,21 @@ export function SetupScreen({ api, canCancel, onDone }: { api: SetupApi; canCanc
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState<RepoRef[]>([]);
+  // Null until the current query has been answered.
+  const [found, setFound] = useState<RepoRef[] | null>(null);
+  // Set once the user ticks a box, so a list arriving late does not undo it.
+  const touched = useRef(false);
   const [reviewers, setReviewers] = useState<SetupReviewers | null>(null);
   // Only what the user picked; anything else follows the server's suggestion for the repositories.
   const [picked, setPicked] = useState<Partial<Record<ReviewerSlotKey, string>>>({});
   const [failure, setFailure] = useState<Failure | null>(null);
   const [saving, setSaving] = useState(false);
-  const [attempt, setAttempt] = useState({ repos: 0, reviewers: 0 });
+  const [attempt, setAttempt] = useState({ repos: 0, search: 0, reviewers: 0 });
+  const again = (what: 'repos' | 'search' | 'reviewers') => {
+    setFailure(null);
+    setAttempt((now) => ({ ...now, [what]: now[what] + 1 }));
+  };
+  const solved = (source: Source) => setFailure((now) => (now?.source === source ? null : now));
 
   const loadState = useCallback(() => {
     setFailure(null);
@@ -37,7 +46,7 @@ export function SetupScreen({ api, canCancel, onDone }: { api: SetupApi; canCanc
         setDraft(first);
         setOrg(first);
       },
-      (error) => setFailure({ message: messageOf(error), retry: loadState }),
+      (error) => setFailure({ source: 'state', message: messageOf(error), retry: loadState }),
     );
   }, [api]);
   useEffect(loadState, [loadState]);
@@ -45,40 +54,51 @@ export function SetupScreen({ api, canCancel, onDone }: { api: SetupApi; canCanc
   const loggedIn = state?.auth.ok === true;
 
   useEffect(() => {
-    if (!loggedIn || !org) return;
-    let active = true;
+    touched.current = false;
     setRepos([]);
     setSelected([]);
     setPicked({});
+    setLoading(false);
     setFailure(null);
+  }, [org]);
+
+  useEffect(() => {
+    if (!loggedIn || !org) return;
+    let active = true;
     setLoading(true);
     api.repos(org).then(
       (next) => {
         if (!active) return;
         setLoading(false);
+        solved('repos');
         setRepos(next.repos);
-        setSelected(next.preselected);
+        if (!touched.current) setSelected(next.preselected);
       },
       (error) => {
         if (!active) return;
         setLoading(false);
-        setFailure({ message: messageOf(error), retry: () => setAttempt((now) => ({ ...now, repos: now.repos + 1 })) });
+        setFailure({ source: 'repos', message: messageOf(error), retry: () => again('repos') });
       },
     );
     return () => { active = false; };
   }, [api, org, loggedIn, attempt.repos]);
 
   useEffect(() => {
-    if (!loggedIn || !org || !query.trim()) {
-      setFound([]);
-      return;
-    }
+    setFound(null);
+    if (!loggedIn || !org || !query.trim()) return;
     let active = true;
     const timer = setTimeout(() => {
-      api.repos(org, query.trim()).then((next) => active && setFound(next.repos), () => active && setFound([]));
+      api.repos(org, query.trim()).then(
+        (next) => {
+          if (!active) return;
+          solved('search');
+          setFound(next.repos);
+        },
+        (error) => active && setFailure({ source: 'search', message: messageOf(error), retry: () => again('search') }),
+      );
     }, DEBOUNCE_MS);
     return () => { active = false; clearTimeout(timer); };
-  }, [api, org, query, loggedIn]);
+  }, [api, org, query, loggedIn, attempt.search]);
 
   const selection = selected.join(',');
   useEffect(() => {
@@ -87,8 +107,12 @@ export function SetupScreen({ api, canCancel, onDone }: { api: SetupApi; canCanc
     let active = true;
     const timer = setTimeout(() => {
       api.reviewers(org, selection.split(',')).then(
-        (next) => active && setReviewers(next),
-        (error) => active && setFailure({ message: messageOf(error), retry: () => { setFailure(null); setAttempt((now) => ({ ...now, reviewers: now.reviewers + 1 })); } }),
+        (next) => {
+          if (!active) return;
+          solved('reviewers');
+          setReviewers(next);
+        },
+        (error) => active && setFailure({ source: 'reviewers', message: messageOf(error), retry: () => again('reviewers') }),
       );
     }, DEBOUNCE_MS);
     return () => { active = false; clearTimeout(timer); };
@@ -107,6 +131,8 @@ export function SetupScreen({ api, canCancel, onDone }: { api: SetupApi; canCanc
       return tool ? [[slot, tool]] : [];
     }));
 
+  // A retry must send what is on screen at the click, not at the failure.
+  const latestSave = useRef<() => Promise<void>>(async () => undefined);
   const save = async () => {
     setSaving(true);
     setFailure(null);
@@ -115,16 +141,22 @@ export function SetupScreen({ api, canCancel, onDone }: { api: SetupApi; canCanc
       onDone();
     } catch (error) {
       setSaving(false);
-      setFailure({ message: messageOf(error), retry: () => void save() });
+      setFailure({ source: 'save', message: messageOf(error), retry: () => void latestSave.current() });
     }
   };
-  const cancel = () => void api.cancel().then(onDone, (error) => setFailure({ message: messageOf(error), retry: cancel }));
+  latestSave.current = save;
+  const cancel = () => void api.cancel().then(onDone, (error) => setFailure({ source: 'cancel', message: messageOf(error), retry: cancel }));
 
   // A search hit that is already listed would otherwise appear twice.
   const listed = [...repos, ...selected.filter((name) => !repos.some((repo) => repo.name === name)).map((name) => ({ name }) as RepoRef)];
-  const candidates = [...listed, ...found.filter((repo) => !listed.some((known) => known.name === repo.name))];
+  const candidates = [...listed, ...(found ?? []).filter((repo) => !listed.some((known) => known.name === repo.name))];
   const full = selected.length >= MAX_REPOS;
-  const toggle = (name: string) => setSelected((now) => (now.includes(name) ? now.filter((repo) => repo !== name) : [...now, name]));
+  const toggle = (name: string) => {
+    touched.current = true;
+    setSelected((now) => (now.includes(name) ? now.filter((repo) => repo !== name) : [...now, name]));
+  };
+  const searching = !!query.trim() && found === null && failure?.source !== 'search';
+  const orgs = state && state.orgs.length > 0 ? [...new Set([...state.orgs, ...(state.current ? [state.current.org] : [])])] : [];
 
   return (
     <div className="app setup">
@@ -145,18 +177,20 @@ export function SetupScreen({ api, canCancel, onDone }: { api: SetupApi; canCanc
           <div className="settings-panel">
             <label className="setup-field">
               <span>Organisation</span>
-              <input
-                list="setup-orgs"
-                value={draft}
-                onChange={(event) => {
-                  setDraft(event.target.value);
-                  if (state.orgs.includes(event.target.value)) setOrg(event.target.value);
-                }}
-                // Waiting for a finished name keeps each keystroke from querying GitHub.
-                onBlur={() => setOrg(draft.trim())}
-                onKeyDown={(event) => { if (event.key === 'Enter') setOrg(draft.trim()); }}
-              />
-              <datalist id="setup-orgs">{state.orgs.map((name) => <option key={name} value={name} />)}</datalist>
+              {orgs.length > 0 ? (
+                <select aria-label="Organisation" value={org} onChange={(event) => setOrg(event.target.value)}>
+                  {orgs.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              ) : (
+                <input
+                  aria-label="Organisation"
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  // Waiting for a finished name keeps each keystroke from querying GitHub.
+                  onBlur={() => setOrg(draft.trim())}
+                  onKeyDown={(event) => { if (event.key === 'Enter') setOrg(draft.trim()); }}
+                />
+              )}
             </label>
             <div className="settings-intro">
               <span>Repositories</span>
@@ -170,6 +204,8 @@ export function SetupScreen({ api, canCancel, onDone }: { api: SetupApi; canCanc
             </div>
             <div className="settings-list setup-repos">
               {loading && <span className="muted">Loading repositories…</span>}
+              {searching && <span className="muted">Searching…</span>}
+              {found?.length === 0 && <span className="muted">No repositories match “{query.trim()}”.</span>}
               {candidates.map((repo) => {
                 const checked = selected.includes(repo.name);
                 return (
@@ -199,7 +235,7 @@ export function SetupScreen({ api, canCancel, onDone }: { api: SetupApi; canCanc
           </div>
         )}
         <div className="modal-head setup-foot">
-          {canCancel && <button type="button" className="btn" onClick={cancel}>Cancel</button>}
+          {canCancel && <button type="button" className="btn" disabled={saving} onClick={cancel}>Cancel</button>}
           {/* Saving before the reviewers arrive would clear them. */}
           <button type="button" className="btn" disabled={saving || !loggedIn || selected.length === 0 || !reviewers} onClick={() => void save()}>Open board</button>
         </div>
