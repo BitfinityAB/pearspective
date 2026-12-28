@@ -40,6 +40,13 @@ async function setup(overrides: Partial<CodeHostProvider> = {}, builtinDir = joi
 }
 
 describe('HTTP API', () => {
+  it('lists the organisation when no local clones are known', async () => {
+    const { app, store } = await setup();
+    await store.update((current) => ({ ...current, codeHost: { ...current.codeHost, localRepos: [] } }));
+    const response = await api(app).get('/api/repos').expect(200);
+    expect(response.body).toEqual([{ name: 'report-service' }]);
+  });
+
   it('derives allowed hosts and origins from a port', () => {
     expect(allowedHostsFor(4101)).toEqual(['127.0.0.1:4101', 'localhost:4101']);
     expect(originsOf(['127.0.0.1:4101'])).toEqual(['http://127.0.0.1:4101']);

@@ -170,8 +170,9 @@ export function createApp({ poller, presence, loop, provider, store, hub, themes
   app.get('/api/repos', async (req, res) => {
     const text = String(req.query.q ?? '').trim();
     const local = new Set(store.get().codeHost.localRepos);
-    const repos = text ? await provider.listRepos(text) : [...local].map((name) => ({ name }));
-    res.json(repos.map((repo) => ({ ...repo, cloned: local.has(repo.name) })));
+    // Setup on screen does not look for clones, so without any the organisation is listed and nothing is marked.
+    const repos = text || local.size === 0 ? await provider.listRepos(text) : [...local].map((name) => ({ name }));
+    res.json(local.size === 0 ? repos : repos.map((repo) => ({ ...repo, cloned: local.has(repo.name) })));
   });
 
   app.get('/api/stack', async (req, res) => {

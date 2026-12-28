@@ -283,3 +283,13 @@ a.mini { color: var(--text); text-decoration: none }
 .theme-error { color: var(--r-fg) } .theme-warning { color: var(--a-fg) }
 .swatches { display: inline-flex; gap: 2px; margin-left: auto }
 .swatches span { width: 14px; height: 14px; border: var(--border-width) solid var(--border); border-radius: var(--radius-small) }
+
+.setup { display: flex; justify-content: center; padding: 24px }
+.modal.setup-card { width: min(560px, 94vw); height: auto; max-height: calc(100vh - 48px) }
+.setup-field { display: flex; align-items: center; gap: 12px; padding: 10px 18px }
+.setup-field > span { flex: 0 0 130px; font-weight: 600 }
+.setup-field input, .setup-field select { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 8px; font: inherit; color: inherit; background: var(--surface); border: var(--border-width) solid var(--border); border-radius: var(--radius-small) }
+.setup-search { display: flex; padding: 0 18px }
+.setup-repos { min-height: 120px; flex: 1 1 auto }
+.setup-problem { display: flex; align-items: center; gap: 12px; margin: 12px 18px }
+.setup-foot { justify-content: flex-end; border-top: var(--border-width) solid var(--hair); border-bottom: 0 }
