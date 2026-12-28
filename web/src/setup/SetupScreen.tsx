@@ -16,6 +16,7 @@ export function SetupScreen({ api, canCancel, onDone }: { api: SetupApi; canCanc
   const [draft, setDraft] = useState('');
   const [org, setOrg] = useState('');
   const [repos, setRepos] = useState<RepoRef[]>([]);
+  const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<RepoRef[]>([]);
@@ -50,13 +51,19 @@ export function SetupScreen({ api, canCancel, onDone }: { api: SetupApi; canCanc
     setSelected([]);
     setPicked({});
     setFailure(null);
+    setLoading(true);
     api.repos(org).then(
       (next) => {
         if (!active) return;
+        setLoading(false);
         setRepos(next.repos);
         setSelected(next.preselected);
       },
-      (error) => active && setFailure({ message: messageOf(error), retry: () => setAttempt((now) => ({ ...now, repos: now.repos + 1 })) }),
+      (error) => {
+        if (!active) return;
+        setLoading(false);
+        setFailure({ message: messageOf(error), retry: () => setAttempt((now) => ({ ...now, repos: now.repos + 1 })) });
+      },
     );
     return () => { active = false; };
   }, [api, org, loggedIn, attempt.repos]);
@@ -162,6 +169,7 @@ export function SetupScreen({ api, canCancel, onDone }: { api: SetupApi; canCanc
               </label>
             </div>
             <div className="settings-list setup-repos">
+              {loading && <span className="muted">Loading repositories…</span>}
               {candidates.map((repo) => {
                 const checked = selected.includes(repo.name);
                 return (

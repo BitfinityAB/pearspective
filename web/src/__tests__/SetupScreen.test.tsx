@@ -39,6 +39,15 @@ describe('SetupScreen', () => {
     expect(box('repo-10')).toBeDisabled();
   });
 
+  it('says it is loading while the repository list is on its way', async () => {
+    let arrive!: (value: Awaited<ReturnType<SetupApi['repos']>>) => void;
+    const repos = () => new Promise<Awaited<ReturnType<SetupApi['repos']>>>((done) => (arrive = done));
+    show(fakeApi({ repos }));
+    expect(await screen.findByText('Loading repositories…')).toBeInTheDocument();
+    arrive({ repos: [{ name: 'late', openCount: 1 }], preselected: [] });
+    await waitFor(() => expect(screen.queryByText('Loading repositories…')).not.toBeInTheDocument());
+  });
+
   it('offers None and sends the choice', async () => {
     const api = fakeApi();
     const { user, onDone } = show(api);
