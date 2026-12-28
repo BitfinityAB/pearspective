@@ -120,8 +120,9 @@ describe('setup API', () => {
 
   it('preselects ranked repositories, or the current ones for the configured org', async () => {
     const fresh = await (await setup()).api.get('/api/setup/repos?org=acme').expect(200);
-    expect(fresh.body.repos.map((repo: { name: string }) => repo.name)).toEqual(['orders-api', 'orders-web']);
-    expect(fresh.body.preselected).toEqual(['orders-api', 'orders-web']);
+    // Active repositories lead; the rest of the owner's follow.
+    expect(fresh.body.repos.map((repo: { name: string }) => repo.name)).toEqual(['orders-api', 'orders-web', 'billing']);
+    expect(fresh.body.preselected).toEqual(['orders-api', 'orders-web', 'billing']);
     const again = await (await setup({ config: existing })).api.get('/api/setup/repos?org=acme').expect(200);
     expect(again.body.preselected).toEqual(['orders-web']);
   });

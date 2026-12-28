@@ -13,7 +13,7 @@ import { ProviderError } from '../providers/types';
 import { buildConfig, preselect, rankCandidates, reviewerCandidates } from './setup-lib';
 
 const ACTIVITY_DAYS = 90;
-const MAX_CANDIDATES = 30;
+const MAX_CANDIDATES = 100;
 const NO_CLASSES = { 'ai-review': [], 'code-analysis': [] };
 
 // Names are interpolated into GraphQL queries, so nothing but GitHub's own characters gets through.
@@ -102,9 +102,9 @@ export function createSetupApp({ configPath, gh, scopes, allowedHosts, allowedOr
     const config = await current();
     const chosen = config?.codeHost.org === org.data ? config.codeHost.repos : [];
     const provider = providerFor(org.data);
-    let activity = text ? await provider.listRepos(text) : (await provider.rankReposByActivity(ACTIVITY_DAYS)).slice(0, MAX_CANDIDATES);
-    if (!text && activity.length === 0) activity = (await provider.listRepos('')).slice(0, MAX_CANDIDATES);
-    const names = [...new Set([...activity.map((repo) => repo.name), ...(text ? [] : chosen)])];
+    const activity = text ? await provider.listRepos(text) : await provider.rankReposByActivity(ACTIVITY_DAYS);
+    const others = text ? [] : [...chosen, ...(await provider.listRepos('')).map((repo) => repo.name)];
+    const names = [...new Set([...activity.map((repo) => repo.name), ...others])].slice(0, MAX_CANDIDATES);
     const known = names.map((name) => activity.find((repo) => repo.name === name) ?? { name });
     const repos = rankCandidates([], known, await provider.openCounts(names)).map(({ cloned: _cloned, ...repo }) => repo);
     const reply: SetupRepos = { repos, preselected: chosen.length ? chosen : preselect(repos) };
