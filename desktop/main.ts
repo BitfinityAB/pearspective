@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type Tray } from 'electron';
 import { ConfigError } from '../server/config';
-import { startServer } from '../server/start';
+import { startServer, type RunningServer } from '../server/start';
 import { linkAction } from './links';
 import { createTray } from './tray';
 
@@ -51,6 +51,12 @@ function openWindow(url: string, onHidden: () => void) {
   void window.loadURL(url);
 }
 
+async function setupAgain(server: RunningServer) {
+  await server.runSetup();
+  await window?.loadURL(server.url);
+  showWindow();
+}
+
 /** Says once that closing left the app running. */
 async function hintOnce(dataDir: string) {
   const marker = join(dataDir, 'tray-hint');
@@ -84,11 +90,14 @@ async function start() {
       distDir: join(root, 'dist'),
       themesRoot: root,
       port: PORT,
+      setup: 'if-missing',
+      onError: (error) => void reportStartError(error, dataDir),
     });
     app.on('will-quit', () => void server.close());
     const trayImage = app.isPackaged ? join(root, 'tray.png') : join(root, 'web/public/favicon-32x32.png');
     tray = createTray(trayImage, {
       open: showWindow,
+      setupAgain: () => void setupAgain(server).catch((error) => dialog.showErrorBox('Pearspective', String(error))),
       openData: () => void shell.openPath(dataDir),
       quit: () => app.quit(),
     });
