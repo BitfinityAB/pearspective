@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
-import { createApp, DEFAULT_ALLOWED_HOSTS } from '../app';
+import { allowedHostsFor, createApp, DEFAULT_ALLOWED_HOSTS, originsOf } from '../app';
 import { ConfigStore } from '../config';
 import { SnapshotHub } from '../hub';
 import { Poller } from '../poller';
@@ -17,7 +17,7 @@ import { ThemeRegistry } from '../themes/registry';
 const TEST_HOST = 'dashboard.test';
 const api = (app: Parameters<typeof request.agent>[0]) => request.agent(app).set('Host', TEST_HOST);
 
-async function setup(overrides: Partial<CodeHostProvider> = {}, builtinDir = join(process.cwd(), 'themes')) {
+async function setup(overrides: Partial<CodeHostProvider> = {}, builtinDir = join(process.cwd(), 'themes'), allowedOrigins?: string[]) {
   const dir = await mkdtemp(join(tmpdir(), 'prdash-app-'));
   const path = join(dir, 'config.json');
   await writeFile(path, JSON.stringify({ codeHost: { provider: 'fake', org: 'acme', repos: ['orders-api'], localRepos: ['orders-api', 'orders-web'] }, reviewers: { aiReview: { name: 'Copilot', logins: ['copilot-pull-request-reviewer'] } } }));
@@ -35,11 +35,22 @@ async function setup(overrides: Partial<CodeHostProvider> = {}, builtinDir = joi
   await writeFile(join(userDir, 'calm', 'secret.txt'), 'nope');
   const themes = new ThemeRegistry({ builtinDir, userDir });
   await themes.load();
-  const app = createApp({ poller, presence, loop, provider: fake.provider, store, hub, themes, allowedHosts });
+  const app = createApp({ poller, presence, loop, provider: fake.provider, store, hub, themes, allowedHosts, ...(allowedOrigins ? { allowedOrigins } : {}) });
   return { app, store, presence, poller, allowedHosts };
 }
 
 describe('HTTP API', () => {
+  it('derives allowed hosts and origins from a port', () => {
+    expect(allowedHostsFor(4101)).toEqual(['127.0.0.1:4101', 'localhost:4101']);
+    expect(originsOf(['127.0.0.1:4101'])).toEqual(['http://127.0.0.1:4101']);
+  });
+
+  it('accepts writes only from the allowed origins', async () => {
+    const { app } = await setup({}, undefined, ['http://127.0.0.1:4101']);
+    await api(app).post('/api/refresh').set('Origin', 'http://127.0.0.1:4101').expect(200);
+    await api(app).post('/api/refresh').set('Origin', 'http://127.0.0.1:4100').expect(403);
+  });
+
   it('refreshes on demand and returns the new snapshot', async () => {
     const { app } = await setup();
     const response = await api(app).post('/api/refresh').expect(200);
