@@ -69,7 +69,7 @@ To change the repositories later, use the settings button in the header (**Repos
 `Pearspective-<version>.exe` from the repository's releases runs without cloning or installing anything. It still needs the [GitHub CLI](https://cli.github.com/), logged in as above.
 
 - The exe is not signed, so Windows SmartScreen warns the first time: choose **More info**, then **Run anyway**.
-- The first start asks for the organisation, repositories and review bots. **Run setup again** in the tray menu changes them later.
+- The first start asks for the owner (an organisation or your own account), repositories and review bots. **Run setup again** in the tray menu changes them later.
 - The app adds a Start menu shortcut to the exe, which Windows needs for notifications. Delete it if you remove the exe.
 - Closing the window keeps Pearspective in the tray, so notifications keep arriving. **Quit** from the tray menu stops it.
 - Settings, the database and custom themes are in `%APPDATA%\Pearspective` (**Open data folder** in the tray menu).

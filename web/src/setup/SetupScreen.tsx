@@ -176,14 +176,14 @@ export function SetupScreen({ api, canCancel, onDone }: { api: SetupApi; canCanc
         {loggedIn && (
           <div className="settings-panel">
             <label className="setup-field">
-              <span>Organisation</span>
+              <span>Owner</span>
               {orgs.length > 0 ? (
-                <select aria-label="Organisation" value={org} onChange={(event) => setOrg(event.target.value)}>
+                <select aria-label="Owner" value={org} onChange={(event) => setOrg(event.target.value)}>
                   {orgs.map((name) => <option key={name} value={name}>{name}</option>)}
                 </select>
               ) : (
                 <input
-                  aria-label="Organisation"
+                  aria-label="Owner"
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
                   // Waiting for a finished name keeps each keystroke from querying GitHub.

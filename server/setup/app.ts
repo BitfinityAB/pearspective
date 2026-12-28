@@ -85,7 +85,8 @@ export function createSetupApp({ configPath, gh, scopes, allowedHosts, allowedOr
     const status = await auth();
     const state: SetupState = {
       auth: status,
-      orgs: status.ok ? await viewerOrganizations(gh) : [],
+      // A personal account owns repositories too, and GitHub's `org:` search accepts it.
+      orgs: status.ok ? [...new Set([...(await viewerOrganizations(gh)), status.login])] : [],
       current: config ? { org: config.codeHost.org, repos: config.codeHost.repos, reviewers: config.reviewers } : null,
     };
     res.json(state);

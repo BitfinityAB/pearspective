@@ -163,14 +163,14 @@ describe('SetupScreen', () => {
   it('lets every organisation be chosen', async () => {
     const api = fakeApi({ state: async () => ({ ...ready, orgs: ['acme', 'globex'] }) });
     const { user } = show(api);
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Organisation' }), 'globex');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Owner' }), 'globex');
     await waitFor(() => expect(api.repos).toHaveBeenCalledWith('globex'));
   });
 
   it('takes a typed organisation when gh lists none', async () => {
     const api = fakeApi({ state: async () => ({ ...ready, orgs: [] }) });
     const { user } = show(api);
-    await user.type(await screen.findByRole('textbox', { name: 'Organisation' }), 'acme{Enter}');
+    await user.type(await screen.findByRole('textbox', { name: 'Owner' }), 'acme{Enter}');
     await waitFor(() => expect(api.repos).toHaveBeenCalledWith('acme'));
   });
 

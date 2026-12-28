@@ -71,7 +71,8 @@ describe('setup API', () => {
     const { api } = await setup({ config: existing });
     const { body } = await api.get('/api/setup').expect(200);
     expect(body.auth).toEqual({ ok: true, login: 'alex' });
-    expect(body.orgs).toEqual(['acme']);
+    // The personal account comes after the organisations.
+    expect(body.orgs).toEqual(['acme', 'alex']);
     expect(body.current).toMatchObject({ org: 'acme', repos: ['orders-web'] });
   });
 
