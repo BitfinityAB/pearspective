@@ -6,6 +6,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type Tray } from 'ele
 import { ConfigError } from '../server/config';
 import { startServer, type RunningServer } from '../server/start';
 import { linkAction } from './links';
+import { portableShortcut } from './shortcut';
 import { createTray } from './tray';
 
 const APP_ID = 'com.github.bitfinityab.pearspective';
@@ -84,6 +85,10 @@ async function start() {
   const dataDir = join(app.getPath('appData'), 'Pearspective');
   const root = app.isPackaged ? process.resourcesPath : app.getAppPath();
   Menu.setApplicationMenu(null);
+  const shortcut = portableShortcut({ appData: app.getPath('appData'), exe: process.env.PORTABLE_EXECUTABLE_FILE, appId: APP_ID, clsid: app.toastActivatorCLSID });
+  if (shortcut && !shell.writeShortcutLink(shortcut.path, existsSync(shortcut.path) ? 'replace' : 'create', shortcut.options)) {
+    console.error('Writing the Start menu shortcut failed; notifications may not work.');
+  }
   try {
     await mkdir(dataDir, { recursive: true });
     const server = await startServer({
