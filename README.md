@@ -38,7 +38,7 @@ Pearspective is a small local dashboard that answers them on one screen. It read
 
 - Node 22 or newer
 - [GitHub CLI](https://cli.github.com/), logged in: `gh auth status` must show an active account with the `repo` and `read:org` scopes
-- macOS or Linux (Windows is untested)
+- macOS, Linux or Windows (there is also a [Windows app](#windows-app))
 
 ## Quick start
 
@@ -63,6 +63,17 @@ npm run build && npm start   # http://127.0.0.1:4100
 ```
 
 To change the repositories later, use the settings button in the header (**Repositories** tab), or run `npm run setup` again. Settings also has **Notifications** and **Appearance** tabs.
+
+## Windows app
+
+`Pearspective-<version>.exe` from the repository's releases runs without cloning or installing anything. It still needs the [GitHub CLI](https://cli.github.com/), logged in as above.
+
+- The exe is not signed, so Windows SmartScreen warns the first time: choose **More info**, then **Run anyway**.
+- The first start asks for the organisation, repositories and review bots. **Run setup again** in the tray menu changes them later.
+- Closing the window keeps Pearspective in the tray, so notifications keep arriving. **Quit** from the tray menu stops it.
+- Settings, the database and custom themes are in `%APPDATA%\Pearspective` (**Open data folder** in the tray menu).
+- For Jira, add the `issueTracker` block to `config.json` there and restart the app.
+- The app uses port 4101, so it can run beside `npm start` or `npm run dev`.
 
 ## Configuration
 
@@ -191,6 +202,7 @@ Pearspective is careful with your GraphQL budget (5,000 points an hour):
 ```bash
 npm test                 # Vitest
 npm run typecheck
+npm run dist:win         # build the Windows exe into release/ (on Windows, from a short path)
 npm run themes:schema    # regenerate themes/theme.schema.json after changing the theme schema
 npm run db:generate      # generate a database migration after changing server/storage/schema.ts
 scripts/build-icons.sh   # regenerate the favicons from the SVGs in docs/assets (macOS, needs Chrome)
