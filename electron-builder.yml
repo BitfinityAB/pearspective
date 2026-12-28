@@ -1,0 +1,19 @@
+appId: com.github.bitfinityab.pearspective
+productName: Pearspective
+directories:
+  output: release
+files:
+  - build/desktop/**
+  - package.json
+  - "!node_modules/better-sqlite3/{build,deps,src}/**"
+extraResources:
+  - from: dist
+    to: dist
+  - from: themes
+    to: themes
+# better-sqlite3 ships Node-API prebuilds, which load in Electron as they are.
+npmRebuild: false
+win:
+  icon: web/public/icon-512.png
+portable:
+  artifactName: Pearspective-${version}.exe

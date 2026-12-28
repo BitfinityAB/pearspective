@@ -1,11 +1,9 @@
 {
   "name": "pearspective",
+  "productName": "Pearspective",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "directories": {
-    "doc": "docs"
-  },
+  "description": "A local, read-only dashboard of open pull requests across an organisation's repositories.",
+  "main": "build/desktop/main.mjs",
   "scripts": {
     "test": "vitest run",
     "dev": "concurrently -k -n server,web \"tsx watch server/index.ts\" \"vite\"",
@@ -14,10 +12,12 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "themes:schema": "tsx scripts/theme-schema.ts"
+    "themes:schema": "tsx scripts/theme-schema.ts",
+    "build:desktop": "vite build && node desktop/build.mjs",
+    "dist:win": "npm run build:desktop && electron-builder --win portable --x64 --publish never"
   },
   "keywords": [],
-  "author": "",
+  "author": "BitfinityAB",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -48,6 +48,9 @@
     "@vitejs/plugin-react": "^5.2.0",
     "concurrently": "^10.0.7",
     "drizzle-kit": "^0.31.11",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "jsdom": "^31.0.1",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
