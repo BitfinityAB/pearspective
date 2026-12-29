@@ -34,8 +34,18 @@ describe('ticketKeyOf with version numbers', () => {
 
 describe('prTicketKey', () => {
   it('ignores keys on PRs opened by bots, whose title prefixes only look like ticket keys', () => {
-    expect(prTicketKey({ headRefName: 'dependabot/nuget/sdk-8.0', title: '[SDK-10] Bump dotnet/sdk', author: { kind: 'bot' } })).toBeNull();
-    expect(prTicketKey({ headRefName: 'XX-7-work', title: 'Work', author: { kind: 'human' } })).toBe('XX-7');
+    expect(prTicketKey({ repo: 'orders-api', headRefName: 'dependabot/nuget/sdk-8.0', title: '[SDK-10] Bump dotnet/sdk', author: { kind: 'bot' } })).toBeNull();
+    expect(prTicketKey({ repo: 'orders-api', headRefName: 'XX-7-work', title: 'Work', author: { kind: 'human' } })).toBe('XX-7');
   });
 });
 
+
+describe('outside repositories and fork branches', () => {
+  it("gives a PR in another owner's repository no ticket", () => {
+    expect(prTicketKey({ repo: 'other-org/app', headRefName: 'XX-7-work', title: 'XX-7' })).toBeNull();
+  });
+  it('ignores a fork owner that looks like a key', () => {
+    expect(ticketKeyOf({ headRefName: 'AB-12:fix', title: 'Fix' })).toBeNull();
+    expect(ticketKeyOf({ headRefName: 'AB-12:XX-7-fix', title: 'Fix' })).toBe('XX-7');
+  });
+});

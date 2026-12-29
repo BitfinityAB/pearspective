@@ -15,7 +15,7 @@ Read-only: the dashboard never approves, merges, comments or re-runs anything.
 
 - Open PRs only. Drafts are shown, visually de-emphasised and folded away by default.
 - Overview covers up to **10 selected repos** (one constant; raise after benchmarking).
-- Mine covers the **whole org**.
+- Mine covers **all of GitHub** for your PRs and your review requests; team requests cover the org.
 - Out of v1: notifications, merged/closed history, write actions, multi-user hosting. See `v2-proposal.md`.
 
 ## Architecture
@@ -153,7 +153,7 @@ Strategy:
 | Lean poll | every tick | one request, aliased `repository{pullRequests(states:OPEN, first:50, orderBy:UPDATED_AT)}` per repo: `number, updatedAt, headRefOid, baseRefName, headRefName, isDraft` | ~1 |
 | Enrich | after lean poll | full fields, 25 per request (by node id), only for PRs that are new, changed `updatedAt`/`headRefOid`, have pending checks, or have `mergeable: UNKNOWN` | ~1 per 25 |
 | Full sweep | every 15 min | enrich everything | ~8 |
-| Mine | every tick | three searches: `author:@me`, `user-review-requested:@me` (excludes team requests), `team-review-requested:<org>/<team>`, org-wide, `is:open is:pr` | ~3 + enrich |
+| Mine | every tick | three searches: `author:@me`, `user-review-requested:@me` (excludes team requests), `team-review-requested:<org>/<team>` (only this one is limited to the org), `is:open is:pr` | ~3 + enrich |
 
 Worst case ≈ 200 points/hour.
 
@@ -232,7 +232,7 @@ Otherwise it is **Waiting for review** (no approval decision yet) or **Ready** (
 
 Kept on 2026-11-18, even though GitHub's own dashboard (github.com/pulls) covers a similar inbox (see `alternatives.md`). Mine shows the same six-signal rows, stacks and Jira links as Overview, which GitHub's dashboard doesn't.
 
-Three sections, org-wide, using the same PR row/card component as Overview:
+Three sections using the same PR row/card component as Overview. The first two cover all of GitHub and the third the org; organisations that have not allowed `gh` are silently missing.
 
 1. **My PRs**
 2. **Review requested from me**
