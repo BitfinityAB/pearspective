@@ -216,8 +216,13 @@ export class GithubProvider implements CodeHostProvider {
     return [...counts].map(([login, reviews]) => ({ login, reviews })).sort((a, b) => b.reviews - a.reviews || a.login.localeCompare(b.login));
   }
 
+  private coordinates(repo: string): { owner: string; name: string } {
+    const slash = repo.indexOf('/');
+    return slash < 0 ? { owner: this.org, name: repo } : { owner: repo.slice(0, slash), name: repo.slice(slash + 1) };
+  }
+
   async nativeStackEntries(repo: string, number: number): Promise<NativeStackEntries | null> {
-    const data = await this.query<any>(NATIVE_STACK_QUERY, { owner: this.org, name: repo, number });
+    const data = await this.query<any>(NATIVE_STACK_QUERY, { ...this.coordinates(repo), number });
     const stack = data.repository?.pullRequest?.stack;
     if (!stack) return null;
     return {
@@ -233,7 +238,8 @@ export class GithubProvider implements CodeHostProvider {
   }
 
   async compareRefs(repo: string, base: string, head: string): Promise<{ behindBy: number }> {
-    const data = await this.gh.rest<{ behind_by: number }>(`repos/${this.org}/${repo}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`);
+    const { owner, name } = this.coordinates(repo);
+    const data = await this.gh.rest<{ behind_by: number }>(`repos/${owner}/${name}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`);
     return { behindBy: data.behind_by };
   }
 }

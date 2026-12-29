@@ -86,9 +86,9 @@ export const NATIVE_STACK_QUERY =
 
 export function mineSearch(org: string, kind: 'authored' | 'review-requested' | 'team-review-requested', team?: string): string {
   if (kind === 'team-review-requested' && !team) throw new Error('A team is required for team-review-requested searches.');
-  const base = `is:pr is:open archived:false org:${org}`;
+  const base = 'is:pr is:open archived:false';
   if (kind === 'authored') return `${base} author:@me`;
   // user-review-requested excludes team requests, which have their own section.
   if (kind === 'review-requested') return `${base} user-review-requested:@me`;
-  return `${base} team-review-requested:${org}/${team}`;
+  return `${base} org:${org} team-review-requested:${org}/${team}`;
 }

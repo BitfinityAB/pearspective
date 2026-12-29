@@ -2,7 +2,7 @@ import { GithubProvider, ENRICH_BATCH_SIZE, ENRICH_CONCURRENCY } from '../provid
 import { describeCodeHostContract } from '../../../contract';
 import { ProviderError } from '../../../types';
 import type { GhClient } from '../../../../gh';
-import { closedReposQuery, fullQuery, leanReposQuery } from '../queries';
+import { closedReposQuery, fullQuery, leanReposQuery, mineSearch } from '../queries';
 import fullPr from '../fixtures/full-pr.json';
 
 const classes = { 'ai-review': ['copilot-pull-request-reviewer'], 'code-analysis': ['codescene-*'] };
@@ -47,6 +47,21 @@ describeCodeHostContract('GithubProvider', () => ({
 }));
 
 describe('GithubProvider', () => {
+  it("searches all of GitHub for the viewer's own PRs and review requests, but only the owner for teams", () => {
+    expect(mineSearch('acme', 'authored')).toBe('is:pr is:open archived:false author:@me');
+    expect(mineSearch('acme', 'review-requested')).toBe('is:pr is:open archived:false user-review-requested:@me');
+    expect(mineSearch('acme', 'team-review-requested', 'platform-team')).toBe('is:pr is:open archived:false org:acme team-review-requested:acme/platform-team');
+  });
+
+  it("asks the outside repository's owner for its stack and comparison", async () => {
+    const { gh, queries, restPaths } = fakeGh([{ match: /stack \{ number baseRefName entries/, reply: () => ({ repository: null, rateLimit }) }]);
+    const provider = new GithubProvider(gh, 'acme', classes);
+    await provider.nativeStackEntries('other-org/field-app', 7);
+    await provider.compareRefs('other-org/field-app', 'main', 'sam:fix');
+    expect(queries[0]!.variables).toEqual({ owner: 'other-org', name: 'field-app', number: 7 });
+    expect(restPaths).toEqual(['repos/other-org/field-app/compare/main...sam%3Afix']);
+  });
+
   it('asks for the repository owner and the fork owner', () => {
     const owner = /repository \{ name owner \{ login \} \}/;
     const fork = /isCrossRepository headRepositoryOwner \{ login \}/;
@@ -218,8 +233,8 @@ describe('GithubProvider', () => {
 
     expect(authored.map((stub) => stub.number)).toEqual([7]);
     expect(queries.map((call) => call.variables.q)).toEqual([
-      'is:pr is:open archived:false org:acme author:@me',
-      'is:pr is:open archived:false org:acme user-review-requested:@me',
+      'is:pr is:open archived:false author:@me',
+      'is:pr is:open archived:false user-review-requested:@me',
       'is:pr is:open archived:false org:acme team-review-requested:acme/platform-team',
     ]);
   });
