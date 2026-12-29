@@ -47,6 +47,25 @@ describeCodeHostContract('GithubProvider', () => ({
 }));
 
 describe('GithubProvider', () => {
+  it('keeps the configured name for a repository that moved to another owner', async () => {
+    const moved = { ...leanNode(1), repository: { name: 'field-app', owner: { login: 'new-owner' } } };
+    const closed = { ...moved, closedAt: '2026-11-18T00:00:00Z', merged: true };
+    const { gh } = fakeGh([
+      { match: /states: \[MERGED, CLOSED\]/, reply: () => ({ r0: { pullRequests: { nodes: [closed] } }, rateLimit }) },
+      { match: /r0: repository/, reply: () => ({ r0: { pullRequests: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [moved] } }, rateLimit }) },
+      { match: /search\(query/, reply: () => ({ search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [moved] }, rateLimit }) },
+      { match: /node\(id:/, reply: () => ({ p0: { ...fullPr, repository: moved.repository }, rateLimit }) },
+    ]);
+    const provider = new GithubProvider(gh, 'acme', classes);
+
+    const [lean] = await provider.pollLean(['field-app']);
+    const [found] = await provider.searchMine('authored');
+    const [full] = await provider.fetchFull([lean!]);
+
+    expect([lean!.repo, found!.repo, full!.repo]).toEqual(['field-app', 'field-app', 'field-app']);
+    expect((await new GithubProvider(gh, 'acme', classes).fetchClosed(['field-app'], '2026-01-01'))[0]!.repo).toBe('field-app');
+  });
+
   it("searches all of GitHub for the viewer's own PRs and review requests, but only the owner for teams", () => {
     expect(mineSearch('acme', 'authored')).toBe('is:pr is:open archived:false author:@me');
     expect(mineSearch('acme', 'review-requested')).toBe('is:pr is:open archived:false user-review-requested:@me');
