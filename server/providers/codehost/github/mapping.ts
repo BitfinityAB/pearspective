@@ -66,10 +66,16 @@ function newestRuns(contexts: any[]): any[] {
   return contexts.filter((raw) => raw.__typename !== 'CheckRun' || newest.get(raw.name) === raw);
 }
 
-export function toClosed(raw: any, classes: ReviewerClasses): ClosedChangeRequest {
+// GitHub names cannot contain '/', so the two forms never collide.
+function repoName(repository: { name: string; owner?: { login: string } }, org: string): string {
+  const owner = repository.owner?.login;
+  return owner && owner.toLowerCase() !== org.toLowerCase() ? `${owner}/${repository.name}` : repository.name;
+}
+
+export function toClosed(raw: any, org: string, classes: ReviewerClasses): ClosedChangeRequest {
   return {
     id: raw.id,
-    repo: raw.repository.name,
+    repo: repoName(raw.repository, org),
     number: raw.number,
     title: raw.title,
     url: raw.url,
@@ -85,14 +91,15 @@ const REVIEW_STATES: Record<string, Review['state']> = {
   APPROVED: 'approved', CHANGES_REQUESTED: 'changes_requested', COMMENTED: 'commented', DISMISSED: 'dismissed',
 };
 
-export function toStub(raw: any): ChangeRequestStub {
+export function toStub(raw: any, org: string): ChangeRequestStub {
   const stub: ChangeRequestStub = {
     id: raw.id,
-    repo: raw.repository.name,
+    repo: repoName(raw.repository, org),
     number: raw.number,
     updatedAt: raw.updatedAt,
     headSha: raw.headRefOid,
-    headRefName: raw.headRefName,
+    // A fork branch named like a base branch must not look like the parent of other PRs.
+    headRefName: raw.isCrossRepository ? `${raw.headRepositoryOwner?.login ?? 'unknown'}:${raw.headRefName}` : raw.headRefName,
     baseRefName: raw.baseRefName,
     isDraft: raw.isDraft,
   };
@@ -102,7 +109,7 @@ export function toStub(raw: any): ChangeRequestStub {
   return stub;
 }
 
-export function toChangeRequest(raw: any, classes: ReviewerClasses): ChangeRequest {
+export function toChangeRequest(raw: any, org: string, classes: ReviewerClasses): ChangeRequest {
   const contextConnection = raw.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts;
   const contexts: any[] = contextConnection?.nodes ?? [];
   // A cut-off list could hide a failing required check; a pending marker keeps CI from looking falsely green.
@@ -131,7 +138,7 @@ export function toChangeRequest(raw: any, classes: ReviewerClasses): ChangeReque
   const lastComment = newest ? { author: toPerson(newest.author, classes), snippet: (newest.bodyText ?? '').slice(0, 200), url: newest.url ?? raw.url } : undefined;
 
   return {
-    ...toStub(raw),
+    ...toStub(raw, org),
     provider: 'github',
     title: raw.title,
     url: raw.url,

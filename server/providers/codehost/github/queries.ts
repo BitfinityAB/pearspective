@@ -4,7 +4,7 @@ const PERSON = 'login __typename avatarUrl(size: 64) ... on User { name }';
 const RATE = 'rateLimit { remaining resetAt }';
 
 export const LEAN_FIELDS =
-  'id number updatedAt headRefOid headRefName baseRefName isDraft repository { name } stack { number size baseRefName } stackEntry { position }';
+  'id number updatedAt headRefOid headRefName baseRefName isDraft repository { name owner { login } } isCrossRepository headRepositoryOwner { login } stack { number size baseRefName } stackEntry { position }';
 
 const OPEN_PRS = (after: string | null) =>
   `pullRequests(states: OPEN, first: 100${after ? `, after: ${literal(after)}` : ''}, orderBy: { field: UPDATED_AT, direction: DESC }) { pageInfo { hasNextPage endCursor } nodes { ${LEAN_FIELDS} } }`;
@@ -18,7 +18,7 @@ export function leanRepoPageQuery(org: string, repo: string, after: string): str
   return `query { r0: repository(owner: ${literal(org)}, name: ${literal(repo)}) { ${OPEN_PRS(after)} } ${RATE} }`;
 }
 
-const CLOSED_FIELDS = `id number title url closedAt merged headRefName baseRefName repository { name } author { ${PERSON} }`;
+const CLOSED_FIELDS = `id number title url closedAt merged headRefName baseRefName repository { name owner { login } } author { ${PERSON} }`;
 
 // Aliased per repository: GitHub search would need ten repo: qualifiers and exceed its 256-character limit.
 export function closedReposQuery(org: string, repos: string[]): string {
@@ -32,7 +32,7 @@ export function closedReposQuery(org: string, repos: string[]): string {
 function fullFields(number: number): string {
   return `
     id number title url createdAt updatedAt isDraft headRefOid headRefName baseRefName
-    repository { name } mergeable mergeStateStatus reviewDecision
+    repository { name owner { login } } isCrossRepository headRepositoryOwner { login } mergeable mergeStateStatus reviewDecision
     author { ${PERSON} }
     stack { number size baseRefName } stackEntry { position }
     comments { totalCount } lastComment: comments(last: 1) { nodes { bodyText url author { ${PERSON} } } }

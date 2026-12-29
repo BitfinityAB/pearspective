@@ -2,6 +2,7 @@ import { GithubProvider, ENRICH_BATCH_SIZE, ENRICH_CONCURRENCY } from '../provid
 import { describeCodeHostContract } from '../../../contract';
 import { ProviderError } from '../../../types';
 import type { GhClient } from '../../../../gh';
+import { closedReposQuery, fullQuery, leanReposQuery } from '../queries';
 import fullPr from '../fixtures/full-pr.json';
 
 const classes = { 'ai-review': ['copilot-pull-request-reviewer'], 'code-analysis': ['codescene-*'] };
@@ -46,6 +47,16 @@ describeCodeHostContract('GithubProvider', () => ({
 }));
 
 describe('GithubProvider', () => {
+  it('asks for the repository owner and the fork owner', () => {
+    const owner = /repository \{ name owner \{ login \} \}/;
+    const fork = /isCrossRepository headRepositoryOwner \{ login \}/;
+    for (const query of [fullQuery([{ id: 'x', number: 1 }]), leanReposQuery('acme', ['a'])]) {
+      expect(query).toMatch(owner);
+      expect(query).toMatch(fork);
+    }
+    expect(closedReposQuery('acme', ['a'])).toMatch(owner);
+  });
+
   it('returns the viewer with their teams in the org', async () => {
     const provider = new GithubProvider(fakeGh(standardHandlers).gh, 'acme', classes);
     expect(await provider.checkAuth()).toEqual({
