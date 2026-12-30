@@ -17,6 +17,8 @@ button, input, select { font: inherit; color: inherit }
 @media (min-width: 1101px) and (min-height: 500px) {
   .app-scroll { container-type: size }
   .app-scroll .drawer { max-height: calc(100cqh - 32px) }
+  /* Sticks where it starts below the column titles, so it never shifts while scrolling. */
+  .app-scroll .layout:has(.board > .cols) > .drawer { top: 30px; max-height: calc(100cqh - 46px) }
 }
 /* Only where the board fits: a sideways scroller would capture the sticky column titles. */
 @media (min-width: 1280px) and (min-height: 500px), (min-width: 900px) and (max-width: 1100px) and (min-height: 500px) {
