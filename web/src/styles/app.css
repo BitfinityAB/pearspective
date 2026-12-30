@@ -8,6 +8,16 @@ button, input, select { font: inherit; color: inherit }
 /* Full window width, like a monitoring dashboard: wide screens show more of each title instead of empty margins. */
 .app { padding-bottom: 48px }
 .loading, .empty-state { padding: 48px 24px; color: var(--muted) }
+/* Phones and short windows scroll the whole page, as a fixed header would take too much of them. */
+@media (min-width: 641px) and (min-height: 500px) {
+  .app { height: 100vh; display: flex; flex-direction: column; padding-bottom: 0 }
+  .app-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding-bottom: 48px }
+}
+/* Not below this width: a size container would trap the full-screen drawer. */
+@media (min-width: 1101px) and (min-height: 500px) {
+  .app-scroll { container-type: size }
+  .app-scroll .drawer { max-height: calc(100cqh - 32px) }
+}
 
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px 24px; background: var(--surface); border-bottom: var(--border-width) solid var(--border) }
 .brand { display: flex; align-items: center; gap: 10px } .brand b { font-size: 16px }

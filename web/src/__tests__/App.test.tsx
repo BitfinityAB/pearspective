@@ -52,6 +52,17 @@ describe('App', () => {
     expect(screen.getByRole('region', { name: 'Review requested from me' })).toBeInTheDocument();
   });
 
+  it('keeps the header and filters outside the scrolling area', async () => {
+    const { container } = render(<App api={fakeApi()} />);
+    await screen.findByRole('region', { name: 'sam' });
+    const head = container.querySelector('.app-head')!;
+    const scroll = container.querySelector('.app-scroll')!;
+    expect(head.querySelector('.top')).not.toBeNull();
+    expect(head.querySelector('.toolbar')).not.toBeNull();
+    expect(scroll.querySelector('.board-wrap')).not.toBeNull();
+    expect(scroll.querySelector('.top, .toolbar')).toBeNull();
+  });
+
   it('opens the settings panel from the header', async () => {
     render(<App api={fakeApi()} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));

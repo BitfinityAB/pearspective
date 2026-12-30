@@ -76,46 +76,48 @@ export function App({ api }: { api: DashboardApi }) {
   const ids = tab === 'mine' ? [...snapshot.mine.authored, ...snapshot.mine.requested, ...snapshot.mine.team] : snapshot.overviewIds;
   return (
     <div className="app">
-      <Header
-        snapshot={snapshot}
-        tab={tab}
-        now={now}
-        onTab={(tab) => setUrl({ tab, ticket: null })}
-        onRefresh={() => refreshNow().then(() => setClientError(null), reportError)}
-        onRefreshSetting={(refresh) => void updateSettings({ refresh }).catch(reportError)}
-        onOpenSettings={openSettings}
-        ticketsMine={url.ticketsMine}
-        forcedMode={themes.forcedMode}
-        themeName={themes.active?.name}
-      />
-      <Banners banners={snapshot.banners} />
-      {themes.problem && <div className="banner sev-amber" role="alert">{themes.problem}</div>}
-      {clientError && (
-        <div role="alert" className="banner sev-red" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span className="grow">{clientError}</span>
-          <button type="button" className="icon-btn" aria-label="Dismiss error" onClick={() => setClientError(null)}>×</button>
-        </div>
-      )}
-      {tab === 'stacks'
-        ? <><div className="toolbar"><span className="muted">Every stack in the selected repositories. {stacksZoomHint(navigator.platform || navigator.userAgent)}</span></div>
-            <StacksView snapshot={snapshot} views={views} onSelect={(id) => setUrl({ selected: id, tab: 'overview' })} onVisualize={setStackPrId} themeKey={themes.themeKey} /></>
-        : (
-          <>
-            {tab !== 'tickets' && <Toolbar url={url} counts={bucketCounts(ids, views)} onChange={setUrl} teamsKnown={!!snapshot.orgTeams?.length} />}
-            {tab === 'tickets' && (
-              <div className="toolbar">
-                <button
-                  type="button"
-                  className={`chip${url.ticketsMine ? '' : ' off'}`}
-                  aria-pressed={url.ticketsMine}
-                  title={mineIsUnknown(snapshot) ? 'Could not tell for every ticket whether it is yours, so some of yours may be hidden.' : 'Tickets you are or were assignee on, or have a pull request for'}
-                  onClick={() => setUrl({ ticketsMine: !url.ticketsMine })}
-                >
-                  Mine
-                </button>
-                <span className="muted">Tickets referenced by open and recently closed pull requests, checked against their PRs.</span>
-              </div>
-            )}
+      <div className="app-head">
+        <Header
+          snapshot={snapshot}
+          tab={tab}
+          now={now}
+          onTab={(tab) => setUrl({ tab, ticket: null })}
+          onRefresh={() => refreshNow().then(() => setClientError(null), reportError)}
+          onRefreshSetting={(refresh) => void updateSettings({ refresh }).catch(reportError)}
+          onOpenSettings={openSettings}
+          ticketsMine={url.ticketsMine}
+          forcedMode={themes.forcedMode}
+          themeName={themes.active?.name}
+        />
+        <Banners banners={snapshot.banners} />
+        {themes.problem && <div className="banner sev-amber" role="alert">{themes.problem}</div>}
+        {clientError && (
+          <div role="alert" className="banner sev-red" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <span className="grow">{clientError}</span>
+            <button type="button" className="icon-btn" aria-label="Dismiss error" onClick={() => setClientError(null)}>×</button>
+          </div>
+        )}
+        {tab === 'stacks' && <div className="toolbar"><span className="muted">Every stack in the selected repositories. {stacksZoomHint(navigator.platform || navigator.userAgent)}</span></div>}
+        {tab !== 'stacks' && tab !== 'tickets' && <Toolbar url={url} counts={bucketCounts(ids, views)} onChange={setUrl} teamsKnown={!!snapshot.orgTeams?.length} />}
+        {tab === 'tickets' && (
+          <div className="toolbar">
+            <button
+              type="button"
+              className={`chip${url.ticketsMine ? '' : ' off'}`}
+              aria-pressed={url.ticketsMine}
+              title={mineIsUnknown(snapshot) ? 'Could not tell for every ticket whether it is yours, so some of yours may be hidden.' : 'Tickets you are or were assignee on, or have a pull request for'}
+              onClick={() => setUrl({ ticketsMine: !url.ticketsMine })}
+            >
+              Mine
+            </button>
+            <span className="muted">Tickets referenced by open and recently closed pull requests, checked against their PRs.</span>
+          </div>
+        )}
+      </div>
+      <div className="app-scroll">
+        {tab === 'stacks'
+          ? <StacksView snapshot={snapshot} views={views} onSelect={(id) => setUrl({ selected: id, tab: 'overview' })} onVisualize={setStackPrId} themeKey={themes.themeKey} />
+          : (
             <div className="layout">
               <main className="board-wrap">
                 {tab === 'overview' && <OverviewView snapshot={snapshot} url={url} now={now} onSelect={select} onVisualize={setStackPrId} onOpenSettings={() => openSettings()} />}
@@ -125,8 +127,8 @@ export function App({ api }: { api: DashboardApi }) {
               {/* No PR can be picked before the first load, so the empty panel would only distract. Mine is cleared so an opened ticket cannot be filtered out. */}
               {!isFirstLoad(snapshot) && <Drawer snapshot={snapshot} views={views} selectedId={url.selected} onSelect={select} onVisualize={setStackPrId} onTogglePin={togglePin} onClose={closeDrawer} onOpenTicket={(key) => setUrl({ tab: 'tickets', ticket: key, ticketsMine: false })} />}
             </div>
-          </>
-        )}
+          )}
+      </div>
       {stackPrId && (
         <StackDialog
           api={api}
