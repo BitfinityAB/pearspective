@@ -74,7 +74,7 @@ export const ORG_TEAMS_QUERY =
 export const TEAM_MEMBERS_PAGE_QUERY =
   `query($id: ID!, $after: String) { node(id: $id) { ... on Team { ${memberPage(', after: $after')} } } ${RATE} }`;
 
-export const REPO_SEARCH_QUERY = `query($q: String!) { search(query: $q, type: REPOSITORY, first: 20) { nodes { ... on Repository { name } } } ${RATE} }`;
+export const REPO_SEARCH_QUERY = `query($q: String!) { search(query: $q, type: REPOSITORY, first: 100) { nodes { ... on Repository { name } } } ${RATE} }`;
 
 export function openCountsQuery(org: string, repos: string[]): string {
   const blocks = repos.map((repo, index) => `c${index}: repository(owner: ${literal(org)}, name: ${literal(repo)}) { pullRequests(states: OPEN) { totalCount } }`);

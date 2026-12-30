@@ -126,3 +126,17 @@ describe('createSpawnRunner', () => {
     expect(child.kill).not.toHaveBeenCalled();
   });
 });
+
+describe('createSpawnRunner', () => {
+  it('starts gh without a console window', async () => {
+    let seen: unknown;
+    const spawnProcess = ((_command: string, _args: string[], options: unknown) => {
+      seen = options;
+      const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), kill: () => true });
+      queueMicrotask(() => child.emit('close', 0));
+      return child;
+    }) as never;
+    await createSpawnRunner(spawnProcess)(['api']);
+    expect(seen).toMatchObject({ windowsHide: true });
+  });
+});

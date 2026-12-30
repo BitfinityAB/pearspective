@@ -1,6 +1,6 @@
-import { ConfigSchema, type Config } from '../server/config';
-import { catalogEntryFor, isIgnoredBot, matchesLogin, REVIEWER_SLOTS, type ReviewerSlot, type ReviewerSlotKey } from '../shared/reviewers';
-import { MAX_REPOS, type RepoRef } from '../shared/types';
+import { ConfigSchema, type Config } from '../config';
+import { catalogEntryFor, isIgnoredBot, matchesLogin, REVIEWER_SLOTS, type ReviewerSlot, type ReviewerSlotKey } from '../../shared/reviewers';
+import { MAX_REPOS, type RepoRef } from '../../shared/types';
 
 export function parseRemote(url: string): { owner: string; repo: string } | null {
   const match = url.trim().match(/^(?:git@[^:]+:|(?:ssh|https?):\/\/(?:[^@/]+@)?[^/]+\/)([^/]+)\/([^/]+?)(?:\.git)?\/?$/);

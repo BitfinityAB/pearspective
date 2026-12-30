@@ -1,4 +1,4 @@
-import { buildConfig, defaultOrg, mostCommonOwner, parseRemote, preselect, rankCandidates, reviewerCandidates, selectedReposSummary, sortCandidates, validateSelection } from '../setup-lib';
+import { buildConfig, defaultOrg, mostCommonOwner, parseRemote, preselect, rankCandidates, reviewerCandidates, selectedReposSummary, sortCandidates, validateSelection } from '../../server/setup/setup-lib';
 
 describe('selectedReposSummary', () => {
   it('lists each chosen repository on its own line', () => {

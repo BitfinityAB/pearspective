@@ -13,6 +13,8 @@ const lengthStub = { get: () => ({ baseVal: { value: 900 } }), configurable: tru
 describe('StackDiagram', () => {
   beforeAll(() => {
     Object.defineProperty(SVGSVGElement.prototype, 'width', lengthStub);
+    // jsdom has no SVG transform list, which d3's zoom transition reads.
+    Object.defineProperty(SVGElement.prototype, 'transform', { get: () => ({ baseVal: { consolidate: () => null } }), configurable: true });
     Object.defineProperty(SVGSVGElement.prototype, 'height', lengthStub);
   });
   afterEach(() => document.documentElement.style.removeProperty('--font-ui'));

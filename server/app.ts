@@ -20,23 +20,26 @@ export interface AppDeps {
   themes: ThemeRegistry;
   /** Host headers the API answers to; defaults to the API and dev-server addresses. */
   allowedHosts?: string[];
+  /** Origins that may change state; defaults to those of the default hosts. */
+  allowedOrigins?: string[];
 }
 
 const THEME_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const ReviewerShowSchema = z.object({ aiReview: z.object({ show: z.boolean() }).strict().optional(), codeAnalysis: z.object({ show: z.boolean() }).strict().optional() }).strict();
 
 export const DEFAULT_ALLOWED_HOSTS = ['127.0.0.1:4100', 'localhost:4100', '127.0.0.1:5173', 'localhost:5173'];
-const ALLOWED_ORIGINS = new Set(DEFAULT_ALLOWED_HOSTS.map((host) => `http://${host}`));
+export const allowedHostsFor = (port: number): string[] => [`127.0.0.1:${port}`, `localhost:${port}`];
+export const originsOf = (hosts: string[]): string[] => hosts.map((host) => `http://${host}`);
 
 // A page on another site could otherwise reach the API through DNS rebinding or a cross-site form post.
-function localOnly(allowedHosts: string[]): RequestHandler {
+export function localOnly(allowedHosts: string[], allowedOrigins: string[]): RequestHandler {
   return (req, res, next) => {
     if (!allowedHosts.includes(req.headers.host ?? '')) {
       res.status(403).json({ error: 'Unknown host' });
       return;
     }
     const origin = req.headers.origin;
-    if (req.method !== 'GET' && origin !== undefined && !ALLOWED_ORIGINS.has(origin)) {
+    if (req.method !== 'GET' && origin !== undefined && !allowedOrigins.includes(origin)) {
       res.status(403).json({ error: 'Unknown origin' });
       return;
     }
@@ -44,7 +47,7 @@ function localOnly(allowedHosts: string[]): RequestHandler {
   };
 }
 
-const jsonErrors: ErrorRequestHandler = (error, _req, res, next) => {
+export const jsonErrors: ErrorRequestHandler = (error, _req, res, next) => {
   if (res.headersSent) {
     next(error);
     return;
@@ -53,10 +56,12 @@ const jsonErrors: ErrorRequestHandler = (error, _req, res, next) => {
   res.status(status).json({ error: error instanceof Error ? error.message : String(error) });
 };
 
-export function createApp({ poller, presence, loop, provider, store, hub, themes, allowedHosts = DEFAULT_ALLOWED_HOSTS }: AppDeps) {
+export function createApp({ poller, presence, loop, provider, store, hub, themes, allowedHosts = DEFAULT_ALLOWED_HOSTS, allowedOrigins = originsOf(DEFAULT_ALLOWED_HOSTS) }: AppDeps) {
   const app = express();
-  app.use('/api', localOnly(allowedHosts));
+  app.use('/api', localOnly(allowedHosts, allowedOrigins));
   app.use(express.json());
+
+  app.get('/api/mode', (_req, res) => res.json({ mode: 'dashboard' }));
 
   app.get('/api/themes', (_req, res) => res.json(themes.list()));
 
@@ -165,8 +170,9 @@ export function createApp({ poller, presence, loop, provider, store, hub, themes
   app.get('/api/repos', async (req, res) => {
     const text = String(req.query.q ?? '').trim();
     const local = new Set(store.get().codeHost.localRepos);
-    const repos = text ? await provider.listRepos(text) : [...local].map((name) => ({ name }));
-    res.json(repos.map((repo) => ({ ...repo, cloned: local.has(repo.name) })));
+    // Setup on screen does not look for clones, so without any the organisation is listed and nothing is marked.
+    const repos = text || local.size === 0 ? await provider.listRepos(text) : [...local].map((name) => ({ name }));
+    res.json(local.size === 0 ? repos : repos.map((repo) => ({ ...repo, cloned: local.has(repo.name) })));
   });
 
   app.get('/api/stack', async (req, res) => {

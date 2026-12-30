@@ -15,3 +15,5 @@ docs/superpowers/
 
 # Your own themes (see the README).
 custom-themes/
+build/
+release/

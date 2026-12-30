@@ -9,7 +9,7 @@ import { ConfigStore, reviewerClassesOf, type Config } from '../server/config';
 import { createGhClient } from '../server/gh';
 import { GithubProvider, viewerOrganizations } from '../server/providers/codehost/github/provider';
 import { readableName, REVIEWER_SLOTS, type ReviewerSlotKey } from '../shared/reviewers';
-import { buildConfig, defaultOrg, parseRemote, preselect, rankCandidates, reviewerCandidates, selectedReposSummary, sortCandidates, validateSelection } from './setup-lib';
+import { buildConfig, defaultOrg, parseRemote, preselect, rankCandidates, reviewerCandidates, selectedReposSummary, sortCandidates, validateSelection } from '../server/setup/setup-lib';
 
 const run = promisify(execFile);
 // Resolved from this file so setup works from any working directory.

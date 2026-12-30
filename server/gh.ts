@@ -11,7 +11,7 @@ const TIMEOUT_MESSAGE = `gh timed out after ${GH_TIMEOUT_MS / 1000} s`;
 export function createCommandRunner(command: string, spawnProcess: typeof spawn = spawn, timeoutMs = GH_TIMEOUT_MS): ProcessRunner {
   return (args, stdin) =>
     new Promise((resolve, reject) => {
-      const child = spawnProcess(command, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+      const child = spawnProcess(command, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
       const timer = setTimeout(() => {
         child.kill();
         reject(Object.assign(new Error(TIMEOUT_MESSAGE), { code: 'ETIMEDOUT' }));

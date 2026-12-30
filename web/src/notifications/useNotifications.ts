@@ -5,6 +5,10 @@ import type { NotificationBatch, Snapshot } from '../../../shared/types';
 /** Shared by every tab of this browser, so a batch is shown once. */
 export const LAST_NOTIFICATION_KEY = 'pearspective.lastNotification';
 
+declare global {
+  interface Window { pearspectiveDesktop?: { show(): void } }
+}
+
 export interface ToastModel { key: string; prId: string | null; title: string; body: string }
 
 function readLast(): string | null {
@@ -24,6 +28,9 @@ function messagesOf(batch: NotificationBatch): ToastModel[] {
   }
   return batch.items.map((item) => ({ key: `${batch.id}:${item.prId}`, prId: item.prId, title: `${item.repo} #${item.number}`, body: describeItem(item) }));
 }
+
+// The desktop window counts as visible behind other windows, where a toast goes unseen.
+const inView = () => document.visibilityState === 'visible' && (!window.pearspectiveDesktop || document.hasFocus());
 
 export function useNotifications(snapshot: Snapshot | null, handlers: { onOpenPr: (prId: string) => void; onOpenMine: () => void }) {
   const [toasts, setToasts] = useState<ToastModel[]>([]);
@@ -54,7 +61,7 @@ export function useNotifications(snapshot: Snapshot | null, handlers: { onOpenPr
       writeLast(batch.id);
       setToasts((current) => [...current, ...messages]);
     };
-    if (document.visibilityState === 'visible') {
+    if (inView()) {
       showToasts();
       return;
     }
@@ -63,7 +70,7 @@ export function useNotifications(snapshot: Snapshot | null, handlers: { onOpenPr
     // Several hidden tabs would all notify; the short delay lets the first one claim the batch.
     const timer = setTimeout(() => {
       if (isShown(batch, readLast())) return;
-      if (document.visibilityState === 'visible') {
+      if (inView()) {
         showToasts();
         return;
       }
@@ -76,6 +83,8 @@ export function useNotifications(snapshot: Snapshot | null, handlers: { onOpenPr
           const notification = new Notification(message.title, options);
           notification.onclick = () => {
             window.focus();
+            // focus() cannot bring back a window the desktop app has hidden.
+            window.pearspectiveDesktop?.show();
             open(message);
             notification.close();
           };
