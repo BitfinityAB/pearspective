@@ -2,6 +2,13 @@ import { detectStacks, membersBottomUp, stackIndex } from '../stacks';
 import { makePr } from '../../test/factories';
 
 describe('detectStacks', () => {
+  it('does not chain under a fork branch or across owners', () => {
+    const fork = makePr({ repo: 'field-app', headRefName: 'sam:main', baseRefName: 'main' });
+    const onMain = makePr({ repo: 'field-app', headRefName: 'work', baseRefName: 'main' });
+    const elsewhere = makePr({ repo: 'other-org/field-app', headRefName: 'more', baseRefName: 'work' });
+    expect(detectStacks([fork, onMain, elsewhere])).toEqual([]);
+  });
+
   it('builds a native stack ordered by position and counts entries that are no longer open', () => {
     const native = (number: number, position: number) =>
       makePr({ number, repo: 'field-app', nativeStack: { number: 4964, size: 26, position, baseRefName: 'main' } });

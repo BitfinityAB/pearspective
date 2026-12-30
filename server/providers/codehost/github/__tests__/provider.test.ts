@@ -2,6 +2,7 @@ import { GithubProvider, ENRICH_BATCH_SIZE, ENRICH_CONCURRENCY } from '../provid
 import { describeCodeHostContract } from '../../../contract';
 import { ProviderError } from '../../../types';
 import type { GhClient } from '../../../../gh';
+import { closedReposQuery, fullQuery, leanReposQuery, mineSearch } from '../queries';
 import fullPr from '../fixtures/full-pr.json';
 
 const classes = { 'ai-review': ['copilot-pull-request-reviewer'], 'code-analysis': ['codescene-*'] };
@@ -46,6 +47,50 @@ describeCodeHostContract('GithubProvider', () => ({
 }));
 
 describe('GithubProvider', () => {
+  it('keeps the configured name for a repository that moved to another owner', async () => {
+    const moved = { ...leanNode(1), repository: { name: 'field-app', owner: { login: 'new-owner' } } };
+    const closed = { ...moved, closedAt: '2026-11-18T00:00:00Z', merged: true };
+    const { gh } = fakeGh([
+      { match: /states: \[MERGED, CLOSED\]/, reply: () => ({ r0: { pullRequests: { nodes: [closed] } }, rateLimit }) },
+      { match: /r0: repository/, reply: () => ({ r0: { pullRequests: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [moved] } }, rateLimit }) },
+      { match: /search\(query/, reply: () => ({ search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [moved] }, rateLimit }) },
+      { match: /node\(id:/, reply: () => ({ p0: { ...fullPr, repository: moved.repository }, rateLimit }) },
+    ]);
+    const provider = new GithubProvider(gh, 'acme', classes);
+
+    const [lean] = await provider.pollLean(['field-app']);
+    const [found] = await provider.searchMine('authored');
+    const [full] = await provider.fetchFull([lean!]);
+
+    expect([lean!.repo, found!.repo, full!.repo]).toEqual(['field-app', 'field-app', 'field-app']);
+    expect((await new GithubProvider(gh, 'acme', classes).fetchClosed(['field-app'], '2026-01-01'))[0]!.repo).toBe('field-app');
+  });
+
+  it("searches all of GitHub for the viewer's own PRs and review requests, but only the owner for teams", () => {
+    expect(mineSearch('acme', 'authored')).toBe('is:pr is:open archived:false author:@me');
+    expect(mineSearch('acme', 'review-requested')).toBe('is:pr is:open archived:false user-review-requested:@me');
+    expect(mineSearch('acme', 'team-review-requested', 'platform-team')).toBe('is:pr is:open archived:false org:acme team-review-requested:acme/platform-team');
+  });
+
+  it("asks the outside repository's owner for its stack and comparison", async () => {
+    const { gh, queries, restPaths } = fakeGh([{ match: /stack \{ number baseRefName entries/, reply: () => ({ repository: null, rateLimit }) }]);
+    const provider = new GithubProvider(gh, 'acme', classes);
+    await provider.nativeStackEntries('other-org/field-app', 7);
+    await provider.compareRefs('other-org/field-app', 'main', 'sam:fix');
+    expect(queries[0]!.variables).toEqual({ owner: 'other-org', name: 'field-app', number: 7 });
+    expect(restPaths).toEqual(['repos/other-org/field-app/compare/main...sam%3Afix']);
+  });
+
+  it('asks for the repository owner and the fork owner', () => {
+    const owner = /repository \{ name owner \{ login \} \}/;
+    const fork = /isCrossRepository headRepositoryOwner \{ login \}/;
+    for (const query of [fullQuery([{ id: 'x', number: 1 }]), leanReposQuery('acme', ['a'])]) {
+      expect(query).toMatch(owner);
+      expect(query).toMatch(fork);
+    }
+    expect(closedReposQuery('acme', ['a'])).toMatch(owner);
+  });
+
   it('returns the viewer with their teams in the org', async () => {
     const provider = new GithubProvider(fakeGh(standardHandlers).gh, 'acme', classes);
     expect(await provider.checkAuth()).toEqual({
@@ -207,8 +252,8 @@ describe('GithubProvider', () => {
 
     expect(authored.map((stub) => stub.number)).toEqual([7]);
     expect(queries.map((call) => call.variables.q)).toEqual([
-      'is:pr is:open archived:false org:acme author:@me',
-      'is:pr is:open archived:false org:acme user-review-requested:@me',
+      'is:pr is:open archived:false author:@me',
+      'is:pr is:open archived:false user-review-requested:@me',
       'is:pr is:open archived:false org:acme team-review-requested:acme/platform-team',
     ]);
   });

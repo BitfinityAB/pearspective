@@ -23,7 +23,7 @@ Pearspective is a small local dashboard that answers them on one screen. It read
 - **Six status squares per PR**: CI, AI review (Copilot), code analysis (CodeScene), human review, unresolved threads and mergeability. Hover a square for the detail, such as which required check failed.
 - **Clear buckets.** Every PR is *blocked*, *waiting for review*, *ready* or a *draft*, with a badge saying why (conflicts, changes requested, required check failed, and so on). Missing or truncated data never shows as green.
 - **Age at a glance.** A log-scale bar from 1 hour to 3 months, coloured by bucket.
-- **Mine**: your PRs, reviews requested from you, and reviews requested from your team.
+- **Mine**: your PRs and reviews requested from you anywhere on GitHub, and reviews requested from your team. Organisations that have not allowed the GitHub CLI are silently missing.
 - **Stacked PRs**: GitHub's native stacks and branch-chained PRs are grouped, drawn with merge-direction connectors, and shown as zoomable D3 diagrams on the Stacks tab.
 - **Pinning.** Pin a PR from its detail panel and it stays at the top of its lane, whatever the sort order. Pins are saved in `config.json`.
 - **Detail panel** that stays in view while you scroll: failing checks, reviewers, unresolved threads (people's first, automated reviewers' folded away), the ticket with its other PRs, and the stack the PR belongs to.

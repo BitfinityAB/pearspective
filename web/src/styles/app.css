@@ -90,7 +90,7 @@ select { height: 32px; border: var(--border-width) solid var(--border); border-r
 .stack-base { display: flex; align-items: center; gap: 10px; padding: 8px 16px 12px; border-top: var(--border-width) solid var(--hair); background: var(--stackrow) }
 .base-pill { font: 600 12px var(--mono); padding: 3px 10px; border-radius: 999px; background: var(--pill); color: var(--pill-fg) }
 .prtext { display: flex; flex-direction: column; gap: 4px; min-width: 0 }
-.rn { font-size: 12px; color: var(--muted); font-family: var(--mono) }
+.rn { font-size: 12px; color: var(--muted); font-family: var(--mono); overflow-wrap: anywhere }
 .title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .badges { display: flex; flex-wrap: wrap; gap: 4px }
 .badge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; text-transform: var(--chip-case) }

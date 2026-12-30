@@ -30,6 +30,8 @@ export class GithubProvider implements CodeHostProvider {
   readonly capabilities = { nativeStacks: true, requiredChecks: true, mergeability: true, draft: true, reviewThreads: true, teamReviewRequests: true };
   private rate: RateLimitRaw | null = null;
   private batchSize = ENRICH_BATCH_SIZE;
+  // GitHub redirects a transferred repository, which must still go by its configured name.
+  private readonly moved = new Map<string, string>();
 
   constructor(private readonly gh: GhClient, private readonly org: string, private readonly classes: ReviewerClasses) {}
 
@@ -37,6 +39,15 @@ export class GithubProvider implements CodeHostProvider {
     const data = await this.gh.graphql<T & { rateLimit?: RateLimitRaw }>(query, variables);
     if (data?.rateLimit) this.rate = { remaining: data.rateLimit.remaining, resetAt: data.rateLimit.resetAt };
     return data;
+  }
+
+  private noteMoved(configured: string, found: string): void {
+    if (found.includes('/')) this.moved.set(found, configured);
+  }
+
+  private named<T extends { repo: string }>(pr: T): T {
+    const configured = this.moved.get(pr.repo);
+    return configured ? { ...pr, repo: configured } : pr;
   }
 
   lastRateLimit() {
@@ -72,13 +83,20 @@ export class GithubProvider implements CodeHostProvider {
     for (const [index, repo] of repos.entries()) {
       let connection = data[`r${index}`]?.pullRequests;
       if (!connection) continue;
-      stubs.push(...connection.nodes.map(toStub));
+      const add = (nodes: any[]) => {
+        for (const node of nodes) {
+          const stub = toStub(node, this.org);
+          this.noteMoved(repo, stub.repo);
+          stubs.push(this.named(stub));
+        }
+      };
+      add(connection.nodes);
       // The cap and the cursor check stop a repeated or missing cursor from looping forever.
       for (let extra = 0; extra < MAX_EXTRA_REPO_PAGES && connection.pageInfo.hasNextPage && connection.pageInfo.endCursor; extra += 1) {
         const page = await this.query<Record<string, any>>(leanRepoPageQuery(this.org, repo, connection.pageInfo.endCursor));
         connection = page.r0?.pullRequests;
         if (!connection) break;
-        stubs.push(...connection.nodes.map(toStub));
+        add(connection.nodes);
       }
     }
     return stubs;
@@ -88,7 +106,11 @@ export class GithubProvider implements CodeHostProvider {
     if (repos.length === 0) return [];
     const data = await this.query<Record<string, any>>(closedReposQuery(this.org, repos));
     return repos
-      .flatMap((_, index) => (data[`r${index}`]?.pullRequests?.nodes ?? []).map((raw: any) => toClosed(raw, this.classes)))
+      .flatMap((repo, index) => (data[`r${index}`]?.pullRequests?.nodes ?? []).map((raw: any) => {
+        const closed = toClosed(raw, this.org, this.classes);
+        this.noteMoved(repo, closed.repo);
+        return this.named(closed);
+      }))
       .filter((pr) => pr.closedAt >= since);
   }
 
@@ -110,7 +132,7 @@ export class GithubProvider implements CodeHostProvider {
           const data = await this.query<Record<string, any>>(fullQuery(batch.stubs));
           batch.stubs.forEach((_, position) => {
             const raw = data[`p${position}`];
-            if (raw) results.push(toChangeRequest(raw, this.classes));
+            if (raw) results.push(this.named(toChangeRequest(raw, this.org, this.classes)));
           });
         } catch (error) {
           if (error instanceof ProviderError && error.kind === 'too-large' && batch.size > 1) {
@@ -148,7 +170,7 @@ export class GithubProvider implements CodeHostProvider {
 
   async searchMine(kind: MineKind, team?: string): Promise<ChangeRequestStub[]> {
     const nodes = await this.searchAll<any>(SEARCH_PRS_QUERY, mineSearch(this.org, kind, team), MAX_SEARCH_PAGES);
-    return nodes.filter((node) => node?.id).map(toStub);
+    return nodes.filter((node) => node?.id).map((node) => this.named(toStub(node, this.org)));
   }
 
   async teamMembers(): Promise<OrgTeam[]> {
@@ -216,8 +238,13 @@ export class GithubProvider implements CodeHostProvider {
     return [...counts].map(([login, reviews]) => ({ login, reviews })).sort((a, b) => b.reviews - a.reviews || a.login.localeCompare(b.login));
   }
 
+  private coordinates(repo: string): { owner: string; name: string } {
+    const slash = repo.indexOf('/');
+    return slash < 0 ? { owner: this.org, name: repo } : { owner: repo.slice(0, slash), name: repo.slice(slash + 1) };
+  }
+
   async nativeStackEntries(repo: string, number: number): Promise<NativeStackEntries | null> {
-    const data = await this.query<any>(NATIVE_STACK_QUERY, { owner: this.org, name: repo, number });
+    const data = await this.query<any>(NATIVE_STACK_QUERY, { ...this.coordinates(repo), number });
     const stack = data.repository?.pullRequest?.stack;
     if (!stack) return null;
     return {
@@ -233,7 +260,8 @@ export class GithubProvider implements CodeHostProvider {
   }
 
   async compareRefs(repo: string, base: string, head: string): Promise<{ behindBy: number }> {
-    const data = await this.gh.rest<{ behind_by: number }>(`repos/${this.org}/${repo}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`);
+    const { owner, name } = this.coordinates(repo);
+    const data = await this.gh.rest<{ behind_by: number }>(`repos/${owner}/${name}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`);
     return { behindBy: data.behind_by };
   }
 }
