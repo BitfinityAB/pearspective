@@ -57,6 +57,26 @@ describe('useNotifications', () => {
     expect(result.current.toasts).toEqual([]);
   });
 
+  it('notifies the system when the desktop window is visible but not focused', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('pearspectiveDesktop', { show: vi.fn() });
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    const { result, rerender } = render(withBatch(null));
+    rerender({ snapshot: withBatch(batch('2026-11-21T12:05:00Z')) });
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(shown).toHaveLength(1);
+    expect(result.current.toasts).toEqual([]);
+  });
+
+  it('keeps to toasts while the desktop window has focus', () => {
+    vi.stubGlobal('pearspectiveDesktop', { show: vi.fn() });
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const { result, rerender } = render(withBatch(null));
+    rerender({ snapshot: withBatch(batch('2026-11-21T12:05:00Z')) });
+    expect(result.current.toasts).toHaveLength(1);
+    expect(shown).toEqual([]);
+  });
+
   it('sends browser notifications while hidden, tagged by PR', () => {
     vi.useFakeTimers();
     visibility = 'hidden';

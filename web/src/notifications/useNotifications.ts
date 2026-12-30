@@ -29,6 +29,9 @@ function messagesOf(batch: NotificationBatch): ToastModel[] {
   return batch.items.map((item) => ({ key: `${batch.id}:${item.prId}`, prId: item.prId, title: `${item.repo} #${item.number}`, body: describeItem(item) }));
 }
 
+// The desktop window counts as visible behind other windows, where a toast goes unseen.
+const inView = () => document.visibilityState === 'visible' && (!window.pearspectiveDesktop || document.hasFocus());
+
 export function useNotifications(snapshot: Snapshot | null, handlers: { onOpenPr: (prId: string) => void; onOpenMine: () => void }) {
   const [toasts, setToasts] = useState<ToastModel[]>([]);
   const baselineTaken = useRef(false);
@@ -58,7 +61,7 @@ export function useNotifications(snapshot: Snapshot | null, handlers: { onOpenPr
       writeLast(batch.id);
       setToasts((current) => [...current, ...messages]);
     };
-    if (document.visibilityState === 'visible') {
+    if (inView()) {
       showToasts();
       return;
     }
@@ -67,7 +70,7 @@ export function useNotifications(snapshot: Snapshot | null, handlers: { onOpenPr
     // Several hidden tabs would all notify; the short delay lets the first one claim the batch.
     const timer = setTimeout(() => {
       if (isShown(batch, readLast())) return;
-      if (document.visibilityState === 'visible') {
+      if (inView()) {
         showToasts();
         return;
       }
