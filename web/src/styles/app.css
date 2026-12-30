@@ -137,6 +137,8 @@ select { height: 32px; border: var(--border-width) solid var(--border); border-r
 .pin-btn { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto } .pin-btn.on { color: var(--accent); border-color: var(--accent) }
 /* Lines the panel up with the first lane instead of the column labels above it: 16px labels + the board's 14px gap. */
 @media (min-width: 1101px) { .layout:has(.board > .cols) > .drawer { margin-top: 30px } }
+/* Branch names have no spaces, so without this a long one widens the panel. */
+.drawer { overflow-wrap: anywhere }
 .drawer h2 { margin: 0; font-size: 18px; line-height: 1.3 }
 .sec { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: var(--label-case); letter-spacing: var(--label-spacing) }
 .sline { display: flex; align-items: center; gap: 10px; font-size: 13px } .sline b { width: 92px }
