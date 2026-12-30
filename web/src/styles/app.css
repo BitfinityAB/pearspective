@@ -11,7 +11,8 @@ button, input, select { font: inherit; color: inherit }
 /* Phones and short windows scroll the whole page, as a fixed header would take too much of them. */
 @media (min-width: 641px) and (min-height: 500px) {
   .app { height: 100vh; display: flex; flex-direction: column; padding-bottom: 0 }
-  .app-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding-bottom: 48px }
+  /* Positioned, or the rows' hidden labels escape and give the page a second scrollbar. */
+  .app-scroll { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; padding-bottom: 48px }
 }
 /* Not below this width: a size container would trap the full-screen drawer. */
 @media (min-width: 1101px) and (min-height: 500px) {
